@@ -2,7 +2,6 @@ package com.v2ray.ang.ui.main
 
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServersCache
-import com.v2ray.ang.extension.isComplexType
 
 internal data class ServerRowUiModel(
     val guid: String,
@@ -29,7 +28,7 @@ internal fun buildServerRowUiModel(
         guid = server.guid,
         profile = profile,
         remarks = maskServerAddress(profile.remarks, profile.server),
-        statistics = "******",
+        statistics = maskedServerEndpoint(profile.server, profile.serverPort),
         typeDescription = serverProtocolDescription(profile),
         testDelayMillis = server.testDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
@@ -38,27 +37,18 @@ internal fun buildServerRowUiModel(
 
 internal fun dashboardProtocol(profile: ProfileItem?): String = profile?.configType?.name ?: "—"
 
-private fun serverProtocolDescription(profile: ProfileItem): String {
-    if (profile.configType.isComplexType()) return profile.configType.name
-    val parts = mutableListOf(profile.configType.name)
-    profile.network?.let { network ->
-        if (network.isNotBlank() && !network.equals("tcp", ignoreCase = true)) {
-            parts.add(network)
-        }
-    }
-    profile.security?.let { security ->
-        if (security.isNotBlank()) {
-            parts.add(
-                if (profile.insecure == true && security.equals("tls", ignoreCase = true)) {
-                    "$security insecure"
-                } else {
-                    security
-                }
-            )
-        }
-    }
-    return parts.joinToString(" / ")
-}
+private fun serverProtocolDescription(profile: ProfileItem): String = profile.configType.name
 
 internal fun maskServerAddress(text: String, address: String?): String =
     if (address.isNullOrBlank()) text else text.replace(address, "******", ignoreCase = true)
+
+/**
+ * Endpoint shown on the server card: the first few characters of the address stay visible,
+ * the middle stays hidden, and the port is always readable — `192.****:443`.
+ */
+internal fun maskedServerEndpoint(address: String?, port: String?): String {
+    val head = address?.trim()?.take(4).orEmpty()
+    val portPart = port?.trim()?.takeIf { it.isNotEmpty() }?.let { ":$it" }.orEmpty()
+    if (head.isEmpty() && portPart.isEmpty()) return "******"
+    return "$head****$portPart"
+}

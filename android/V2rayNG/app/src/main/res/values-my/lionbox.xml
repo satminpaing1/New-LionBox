@@ -11,7 +11,7 @@
     <string name="lion_no_server">ချိတ်ဆက်ရန် ဆာဗာရွေးပါ</string>
     <string name="lion_protocol">ပရိုတိုကော</string>
     <string name="lion_latency">တုံ့ပြန်ချိန်</string>
-    <string name="lion_test">တုံ့ပြန်ချိန် စမ်းမည်</string>
+    <string name="lion_test">Ping</string>
     <string name="lion_search">ဆာဗာရှာရန်</string>
     <string name="lion_empty">သင့်ဆာဗာများကို ဒီနေရာမှာ ထည့်ပါ</string>
     <string name="lion_no_results">ကိုက်ညီသော ဆာဗာမတွေ့ပါ</string>

@@ -79,7 +79,8 @@ object AppLocaleManager {
     }
 
     private fun storedLanguage(): Language = Language.fromCode(
-        MmkvManager.decodeSettingsString(AppConfig.PREF_LANGUAGE) ?: Language.AUTO.code
+        // First launch defaults to Myanmar; only an explicit Settings choice changes it.
+        MmkvManager.decodeSettingsString(AppConfig.PREF_LANGUAGE) ?: Language.MYANMAR.code
     )
 
     private fun syncLegacyPreference(languageTag: String?) {
