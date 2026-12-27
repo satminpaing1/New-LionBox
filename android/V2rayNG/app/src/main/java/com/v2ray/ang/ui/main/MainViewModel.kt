@@ -981,7 +981,8 @@ class MainViewModel(
     }
 
     fun updateSelectedGuid(guid: String) {
-        if (uiState.value.autoSelectFastest) setAutoSelectFastest(false)
+        // Auto mode is sticky: only its own switch turns it off, so a manual pick never
+        // silently disables fastest-server selection for the next connect.
         // A different server gets a fresh verdict; the stale warning must disappear immediately.
         if (uiState.value.selectedGuid != guid) resetTunnelReachability()
         dataSource.setSelectServer(guid)

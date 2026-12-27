@@ -241,7 +241,6 @@ internal fun LionBoxConsole(
                 mainViewModel = mainViewModel,
                 isLoading = isLoading,
                 query = query,
-                onQueryChange = { query = it },
                 onAction = onAction,
                 onMore = onMore,
                 onRemove = onRemove
@@ -584,8 +583,8 @@ private fun LionServerCard(
             Modifier.fillMaxWidth()
                 .clickable(role = Role.RadioButton, onClick = onSelect)
                 .semantics(mergeDescendants = true) { stateDescription = stateLabel }
-                .padding(start = 16.dp, end = 10.dp, top = 11.dp, bottom = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(
@@ -906,7 +905,6 @@ private fun LionServersPage(
     mainViewModel: MainViewModel,
     isLoading: Boolean,
     query: String,
-    onQueryChange: (String) -> Unit,
     onAction: (MainAction) -> Unit,
     onMore: (String, ProfileItem) -> Unit,
     onRemove: (String, String) -> Unit
@@ -970,14 +968,6 @@ private fun LionServersPage(
             AutoSelectCard(
                 enabled = uiState.autoSelectFastest,
                 onClick = { onAction(MainAction.SetAutoSelectFastest(!uiState.autoSelectFastest)) }
-            )
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = { Text(stringResource(R.string.lion_search), color = glassTextSecondary()) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(999.dp)
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
@@ -1061,7 +1051,6 @@ private fun LionServersPage(
 @Composable
 private fun AutoSelectCard(enabled: Boolean, onClick: () -> Unit) {
     val darkTheme = LocalDarkTheme.current
-    val stateLabel = stringResource(if (enabled) R.string.lion_auto_on else R.string.lion_auto_off)
     GlassCard(
         shape = RoundedCornerShape(22.dp),
         tint = GlassTints.iceBlue,
@@ -1069,16 +1058,12 @@ private fun AutoSelectCard(enabled: Boolean, onClick: () -> Unit) {
     ) {
         Row(
             Modifier.fillMaxWidth()
-                .clickable(role = Role.Switch, onClick = onClick)
-                .semantics {
-                    stateDescription = stateLabel
-                }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(
-                Modifier.size(44.dp).background(
+                Modifier.size(40.dp).background(
                     if (enabled) {
                         if (darkTheme) Color(0x334338CA) else Color(0xFFDBEAFE)
                     } else if (darkTheme) Color(0x24FFFFFF) else Color(0x99FFFFFF),
@@ -1088,44 +1073,26 @@ private fun AutoSelectCard(enabled: Boolean, onClick: () -> Unit) {
             ) {
                 Icon(
                     painterResource(if (enabled) R.drawable.ic_flash_on_24dp else R.drawable.ic_flash_off_24dp),
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
+                    contentDescription = stringResource(R.string.lion_auto_title),
+                    modifier = Modifier.size(20.dp),
                     tint = if (enabled) {
                         if (darkTheme) Color(0xFFC7D2FE) else Color(0xFF1E40AF)
                     } else Color(0xFF64748B)
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    stringResource(R.string.lion_auto_title),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = glassTextPrimary()
+            Spacer(Modifier.weight(1f))
+            Switch(
+                checked = enabled,
+                onCheckedChange = { onClick() },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = if (darkTheme) Color(0xFF6366F1) else GlassTokens.accent,
+                    checkedBorderColor = Color.Transparent,
+                    uncheckedThumbColor = if (darkTheme) Color(0xFFE2E8F0) else Color.White,
+                    uncheckedTrackColor = if (darkTheme) Color(0x33FFFFFF) else Color(0x99FFFFFF),
+                    uncheckedBorderColor = Color.Transparent
                 )
-                Text(
-                    stringResource(R.string.lion_auto_detail),
-                    fontSize = 12.sp,
-                    color = glassTextSecondary()
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = if (enabled) {
-                    if (darkTheme) Color(0x334338CA) else Color(0xFF1E40AF)
-                } else if (darkTheme) Color(0x24FFFFFF) else Color(0x99FFFFFF)
-            ) {
-                Text(
-                    stringResource(if (enabled) R.string.lion_auto_on else R.string.lion_auto_off),
-                    Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = when {
-                        enabled -> Color.White
-                        darkTheme -> Color(0xFFCBD5E1)
-                        else -> Color(0xFF64748B)
-                    }
-                )
-            }
+            )
         }
     }
 }
@@ -1163,7 +1130,7 @@ private fun ServerGroupPage(
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (showEmptyState) {
             item(key = "empty") {
