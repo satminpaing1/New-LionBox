@@ -45,13 +45,13 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
     }
 
     fun remove(subId: String): Boolean {
-        val changed = subscriptions.removeAll { it.guid == subId }
-        if (changed) {
-            SettingsManager.removeSubscriptionWithDefault(subId)
-            SettingsChangeManager.makeSetupGroupTab()
-        }
+        val existed = subscriptions.removeAll { it.guid == subId }
+        // Always delete from storage and flag the refresh: the in-memory list can be stale,
+        // and a skipped delete is what leaves the group tab behind on the Servers page.
+        SettingsManager.removeSubscriptionWithDefault(subId)
+        SettingsChangeManager.makeSetupGroupTab()
         _subsFlow.value = subscriptions.toList()
-        return changed
+        return existed
     }
 
     fun update(subId: String, item: SubscriptionItem) {

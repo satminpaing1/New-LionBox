@@ -13,11 +13,9 @@ import android.webkit.URLUtil
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.AppConfig.LOOPBACK
 import com.v2ray.ang.BuildConfig
 import java.io.IOException
 import java.net.ServerSocket
-import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
@@ -423,23 +421,16 @@ object Utils {
     fun isValidSubUrl(value: String?): Boolean {
         if (value.isNullOrEmpty()) return false
 
-        try {
-            if (URLUtil.isHttpsUrl(value)) return true
-            if (URLUtil.isHttpUrl(value)) {
-                if (value.contains(LOOPBACK)) return true
-
-                //Check private ip address
-                val uri = URI(fixIllegalUrl(value))
-                if (isIpAddress(uri.host)) {
-                    AppConfig.PRIVATE_IP_LIST.forEach {
-                        if (isIpInCidr(uri.host, it)) return true
-                    }
-                }
-            }
+        return try {
+            // Any http(s) URL is accepted as a subscription: whether the panel is reachable is
+            // decided when the subscription is fetched, not when it is saved. A plain-http panel,
+            // or one the ISP blocks, still imports and shows up as a group tab.
+            val candidate = value.trim()
+            URLUtil.isHttpsUrl(candidate) || URLUtil.isHttpUrl(candidate)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to validate subscription URL", e)
+            false
         }
-        return false
     }
 
     /**

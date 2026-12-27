@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,6 +30,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.toLongEx
+import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
@@ -122,7 +124,7 @@ fun SubEditScreen(
     onSave: (SubscriptionItem) -> Boolean,
     onDelete: () -> Unit
 ) {
-    //val context = LocalContext.current
+    val context = LocalContext.current
     var remarks by rememberSaveable { mutableStateOf(initial.remarks.orEmpty()) }
     var isRemarksError by rememberSaveable { mutableStateOf(false) }
     var url by rememberSaveable { mutableStateOf(initial.url.orEmpty()) }
@@ -144,8 +146,9 @@ fun SubEditScreen(
 
     fun buildSubItem(): SubscriptionItem {
         val subItem = MmkvManager.decodeSubscription(editSubId) ?: SubscriptionItem()
-        subItem.remarks = remarks
-        subItem.url = url
+        // Pasted URLs carry stray whitespace/newlines that make every URL check fail.
+        subItem.remarks = remarks.trim()
+        subItem.url = url.trim()
         subItem.userAgent = userAgent
         subItem.requestHeaders = requestHeaders
         subItem.filter = filter
@@ -173,9 +176,11 @@ fun SubEditScreen(
                         }
                     }
                     IconButton(onClick = {
-                        val remarksErr = remarks.isBlank()
-                        val urlErr = url.isNotEmpty() && (
-                            !Utils.isValidUrl(url) || (!Utils.isValidSubUrl(url) && !allowInsecureUrl)
+                        val trimmedRemarks = remarks.trim()
+                        val trimmedUrl = url.trim()
+                        val remarksErr = trimmedRemarks.isEmpty()
+                        val urlErr = trimmedUrl.isNotEmpty() && (
+                            !Utils.isValidUrl(trimmedUrl) || (!Utils.isValidSubUrl(trimmedUrl) && !allowInsecureUrl)
                         )
                         val intervalErr = autoUpdate && updateInterval.toLongEx() < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
 
@@ -183,9 +188,11 @@ fun SubEditScreen(
                         isUrlError = urlErr
                         isUpdateIntervalError = intervalErr
 
-                        val hasError = remarksErr || urlErr || intervalErr
-                        if (!hasError) {
-                            onSave(buildSubItem())
+                        when {
+                            urlErr -> context.toastError(R.string.toast_invalid_url)
+                            remarksErr || intervalErr -> context.toastError(R.string.toast_failure)
+                            // Never fail silently: a rejected save leaves the screen open with no hint.
+                            !onSave(buildSubItem()) -> context.toastError(R.string.toast_failure)
                         }
                     }) {
                         Icon(painterResource(R.drawable.ic_fab_check), contentDescription = stringResource(R.string.acc_save))

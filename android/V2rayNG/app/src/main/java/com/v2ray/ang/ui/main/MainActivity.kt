@@ -100,6 +100,12 @@ class MainActivity : HelperBaseComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Subscription add/edit/delete only flags the group refresh and relies on the
+        // activity-result callback to consume it. Consume it here too, so a missed callback
+        // can never leave a deleted group tab (or an old subscription name) on the Servers page.
+        if (SettingsChangeManager.consumeSetupGroupTab()) {
+            mainViewModel.onAction(MainAction.RefreshGroups)
+        }
         mainViewModel.checkForAppUpdate()
         mainViewModel.resumePendingAppUpdateInstall()
     }

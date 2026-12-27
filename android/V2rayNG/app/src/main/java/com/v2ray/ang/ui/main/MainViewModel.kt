@@ -1203,6 +1203,15 @@ class MainViewModel(
         if (testRequests.completeBulk(requestId) == null) return
         resetTestStatus()
         viewModelScope.launch(ioDispatcher) {
+            try {
+                // Re-order the group that was just tested: fastest first, with high-ping and
+                // timed-out servers pushed to the bottom of the list.
+                sortByTestResultsInternal()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Sort by test results failed", e)
+            }
             cacheMutex.withLock { groupDataCache.clear() }
             reloadAllGroups(_uiState.value.groups.map { it.id })
         }
