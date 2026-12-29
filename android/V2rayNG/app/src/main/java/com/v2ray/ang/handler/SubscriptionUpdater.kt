@@ -85,6 +85,9 @@ object SubscriptionUpdater {
     fun updateLastUpdatedAndReschedule(context: Context = AngApplication.application, subId: String) {
         val subItem = MmkvManager.decodeSubscription(subId) ?: return
         subItem.lastUpdated = System.currentTimeMillis()
+        // Re-check right before writing: a delete between the decode and this encode must not
+        // be undone by re-adding the key to the subscription list.
+        if (MmkvManager.decodeSubscription(subId) == null) return
         MmkvManager.encodeSubscription(subId, subItem)
         syncOne(context, subId)
     }

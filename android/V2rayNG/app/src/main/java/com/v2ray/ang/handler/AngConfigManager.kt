@@ -538,6 +538,14 @@ object AngConfigManager {
                 return SubscriptionUpdateResult(failureCount = 1)
             }
 
+            // The subscription can be deleted while this fetch is in flight: writing the
+            // response would resurrect it (encodeSubscription re-adds a missing key), so the
+            // result is dropped instead and the delete stays final.
+            if (MmkvManager.decodeSubscription(it.guid) == null) {
+                LogUtil.i(AppConfig.TAG, "Subscription deleted during update, discarding result")
+                return SubscriptionUpdateResult(skipCount = 1)
+            }
+
             val count = parseConfigViaSub(configText, it.guid, false)
             if (count > 0) {
                 it.subscription.lastUpdated = System.currentTimeMillis()
