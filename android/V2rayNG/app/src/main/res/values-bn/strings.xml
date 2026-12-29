@@ -514,6 +514,7 @@
         <item>সর্বনিম্ন লোড (leastLoad)</item>
         <item>এলোমেলো (random)</item>
         <item>রাউন্ড রবিন (roundRobin)</item>
+        <item>স্টিকি সেশন (sticky)</item>
     </string-array>
 
     <string name="backup_location_local">স্থানীয়</string>

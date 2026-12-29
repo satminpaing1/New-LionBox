@@ -69,7 +69,7 @@ object CoreConfigManager {
             if (configContext.isCustom) {
                 return buildV2rayCustomConfig(configContext)
             }
-            val v2rayConfig = buildUnifiedConfig(configContext)
+            val v2rayConfig = buildUnifiedConfig(configContext, forSpeedtest = true)
             postProcessForSpeedtest(v2rayConfig)
 
             return toConfigResult(configContext, v2rayConfig)
@@ -173,7 +173,7 @@ object CoreConfigManager {
      * The analyzed outbound plan is consumed in order and converted to concrete
      * outbounds before routing, DNS, and runtime extras are assembled.
      */
-    private fun buildUnifiedConfig(configContext: CoreConfigContext): V2rayConfig {
+    private fun buildUnifiedConfig(configContext: CoreConfigContext, forSpeedtest: Boolean = false): V2rayConfig {
         require(configContext.resolvedOutbounds.isNotEmpty()) { "resolvedOutbounds must not be empty for a non-CUSTOM context" }
         val primaryResolvedOutbound = configContext.resolvedOutbounds.first()
 
@@ -200,6 +200,7 @@ object CoreConfigManager {
                 v2rayConfig = v2rayConfig,
                 policyGroupBalancerTags = policyGroupBalancerTags,
                 balancerStrategies = balancerStrategies,
+                forSpeedtest = forSpeedtest,
             )
         }
 
@@ -255,6 +256,7 @@ object CoreConfigManager {
         v2rayConfig: V2rayConfig,
         policyGroupBalancerTags: MutableMap<String, String>,
         balancerStrategies: MutableList<BalancerStrategy>,
+        forSpeedtest: Boolean,
     ) {
         if (resolvedOutbound.tag in existingTags) {
             LogUtil.w(AppConfig.TAG, "Resolved outbound tag '${resolvedOutbound.tag}' already exists, skipping duplicated entry")
@@ -283,6 +285,7 @@ object CoreConfigManager {
                 v2rayConfig = v2rayConfig,
                 policyGroupBalancerTags = policyGroupBalancerTags,
                 balancerStrategies = balancerStrategies,
+                forSpeedtest = forSpeedtest,
             )
         }
     }
@@ -381,6 +384,7 @@ object CoreConfigManager {
         v2rayConfig: V2rayConfig,
         policyGroupBalancerTags: MutableMap<String, String>,
         balancerStrategies: MutableList<BalancerStrategy>,
+        forSpeedtest: Boolean,
     ) {
         val memberPairs = resolvedOutbound.resolvedProfiles.mapNotNull { profile ->
             convertProfile2Outbound(profile)?.let { ob -> ob to profile }
@@ -410,6 +414,23 @@ object CoreConfigManager {
             return
         }
 
+        val strategyType = BalancerStrategyType.from(resolvedOutbound.profile.policyGroupType)
+
+        // Sticky Session: xray has no sticky strategy, so stickiness is implemented by
+        // narrowing the balancer to a single member — every connection of this session then
+        // rides the same line. The rotation counter advances on each runtime config build,
+        // so the next connect starts on the next member. Speed tests keep the full member
+        // set: a ping test must measure the group, not the currently pinned member.
+        val pinnedMemberTag =
+            if (strategyType == BalancerStrategyType.STICKY && !forSpeedtest && membersToAdd.size > 1) {
+                val rotationKey = "${AppConfig.PREF_STICKY_ROTATION_PREFIX}${resolvedOutbound.tag}"
+                val rotation = MmkvManager.decodeSettingsInt(rotationKey, 0)
+                MmkvManager.encodeSettings(rotationKey, rotation + 1)
+                membersToAdd[rotation.mod(membersToAdd.size)].tag
+            } else {
+                null
+            }
+
         if (prepend) {
             v2rayConfig.outbounds.addAll(0, membersToAdd)
         } else {
@@ -421,11 +442,15 @@ object CoreConfigManager {
         } else {
             "${AppConfig.TAG_BALANCER_PRE}-${resolvedOutbound.tag}"
         }
-        val strategyType = BalancerStrategyType.from(resolvedOutbound.profile.policyGroupType)
-        val fallbackTag = resolvePolicyGroupFallbackTag(strategyType, resolvedOutbound.profile, membersToAdd.first().tag)
+        // A pinned member must not fall back to itself, so the fallback base is the first
+        // member other than the pinned one.
+        val fallbackBaseTag = pinnedMemberTag?.let { pinned ->
+            membersToAdd.firstOrNull { it.tag != pinned }?.tag ?: pinned
+        } ?: membersToAdd.first().tag
+        val fallbackTag = resolvePolicyGroupFallbackTag(strategyType, resolvedOutbound.profile, fallbackBaseTag)
         val strategy = buildBalancerStrategy(
             strategyType = strategyType,
-            selector = listOf(memberTagPrefix),
+            selector = listOf(pinnedMemberTag ?: memberTagPrefix),
             balancerTag = balancerTag,
             fallbackTag = fallbackTag,
         )

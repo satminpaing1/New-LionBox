@@ -512,6 +512,7 @@
         <item>Tải thấp nhất (leastLoad)</item>
         <item>Ngẫu nhiên (random)</item>
         <item>Luân phiên (roundRobin)</item>
+        <item>Phiên dính (sticky)</item>
     </string-array>
 
     <string name="backup_location_local">Cục bộ</string>

@@ -514,6 +514,7 @@
         <item>کمترین بار (leastLoad)</item>
         <item>تصادفی (random)</item>
         <item>چرخشی (roundRobin)</item>
+        <item>جلسه چسبناک (sticky)</item>
     </string-array>
 
     <string name="backup_location_local">محلی</string>

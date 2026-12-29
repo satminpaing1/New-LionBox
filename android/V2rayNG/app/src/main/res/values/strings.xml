@@ -546,6 +546,7 @@
         <item>Least Load</item>
         <item>Random</item>
         <item>Round Robin</item>
+        <item>Sticky Session</item>
     </string-array>
 
     <string name="backup_location_local">Local</string>

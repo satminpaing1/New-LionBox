@@ -518,6 +518,7 @@
         <item>Наименьшая нагрузка (leastLoad)</item>
         <item>Случайный выбор (random)</item>
         <item>Циклический выбор (roundRobin)</item>
+        <item>Липкая сессия (sticky)</item>
     </string-array>
 
     <string name="backup_location_local">Локально</string>

@@ -149,11 +149,13 @@ data class V2rayNShareItem(
             portHoppingInterval = ProtoExtraObj?.HopInterval,
             bandwidthDown = ProtoExtraObj?.DownMbps?.takeIf { it > 0 }?.let { "${it}Mbps" },
             bandwidthUp = ProtoExtraObj?.UpMbps?.takeIf { it > 0 }?.let { "${it}Mbps" },
+            // policyGroupType stores the numeric strategy value the group editor reads back;
+            // the xray strategy name never round-trips through ProfileItem.
             policyGroupType = when (ProtoExtraObj?.MultipleLoad) {
-                2 -> BalancerStrategyType.RANDOM.policyGroupType
-                3 -> BalancerStrategyType.ROUND_ROBIN.policyGroupType
-                4 -> BalancerStrategyType.LEAST_LOAD.policyGroupType
-                else -> BalancerStrategyType.LEAST_PING.policyGroupType
+                2 -> BalancerStrategyType.RANDOM.policyGroupTypeValue
+                3 -> BalancerStrategyType.ROUND_ROBIN.policyGroupTypeValue
+                4 -> BalancerStrategyType.LEAST_LOAD.policyGroupTypeValue
+                else -> BalancerStrategyType.LEAST_PING.policyGroupTypeValue
             },
             // NOTE: not safe, suggest converting and rewriting
             // policyGroupSubscriptionId = ProtoExtraObj?.SubChildItems,

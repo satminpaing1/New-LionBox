@@ -512,6 +512,7 @@
         <item>最低负载 (leastLoad)</item>
         <item>随机选择 (random)</item>
         <item>轮询 (roundRobin)</item>
+        <item>会话粘滞 (sticky)</item>
     </string-array>
 
     <string name="backup_location_local">本地</string>

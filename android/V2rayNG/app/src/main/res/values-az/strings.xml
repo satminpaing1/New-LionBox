@@ -514,6 +514,7 @@
         <item>Ən az yükləmə</item>
         <item>Təsadüfi</item>
         <item>Növbəli</item>
+        <item>Yapışqan sessiya (sticky)</item>
     </string-array>
 
     <string name="backup_location_local">Yerli</string>

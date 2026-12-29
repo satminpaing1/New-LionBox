@@ -512,6 +512,7 @@
         <item>最低負載 (leastLoad)</item>
         <item>隨機選擇 (random)</item>
         <item>輪詢 (roundRobin)</item>
+        <item>會話黏著 (sticky)</item>
     </string-array>
 
     <string name="backup_location_local">本機</string>

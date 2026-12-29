@@ -8,6 +8,10 @@ package com.v2ray.ang.enums
  * @param requiresBurstObservatory Whether this strategy needs a burstObservatory (leastLoad).
  * @param requiresObservatory Whether this strategy needs an observatory (leastPing).
  * @param supportsObservatory Whether an observatory can health-filter this strategy.
+ *
+ * STICKY is app-level only: xray has no sticky strategy, so the config builder pins the
+ * balancer selector to one member for the whole session and writes [policyGroupType]
+ * (`roundRobin`) for that single candidate.
  */
 enum class BalancerStrategyType(
     val policyGroupType: String,
@@ -19,6 +23,7 @@ enum class BalancerStrategyType(
     LEAST_LOAD("leastLoad", "1", requiresBurstObservatory = true),
     RANDOM("random", "2", supportsObservatory = true),
     ROUND_ROBIN("roundRobin", "3", supportsObservatory = true),
+    STICKY("roundRobin", "4", supportsObservatory = true),
     LEAST_PING("leastPing", "", requiresObservatory = true); // default / else
 
     companion object {

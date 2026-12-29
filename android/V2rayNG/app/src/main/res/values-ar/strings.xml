@@ -522,6 +522,7 @@
         <item>أقل حمل (leastLoad)</item>
         <item>عشوائي (random)</item>
         <item>تناوب دائري (roundRobin)</item>
+        <item>جلسة لاصقة (sticky)</item>
     </string-array>
 
     <string name="backup_location_local">محلي</string>
