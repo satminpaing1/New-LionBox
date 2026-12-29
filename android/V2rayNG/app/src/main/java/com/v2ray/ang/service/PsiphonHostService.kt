@@ -38,18 +38,19 @@ class PsiphonHostService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val socksPort = intent?.getIntExtra(PsiphonManager.EXTRA_SOCKS_PORT, 0) ?: 0
         val upstreamPort = intent?.getIntExtra(PsiphonManager.EXTRA_UPSTREAM_PORT, 0) ?: 0
+        val egressRegion = intent?.getStringExtra(PsiphonManager.EXTRA_EGRESS_REGION) ?: ""
         if (socksPort <= 0 || upstreamPort <= 0) {
             LogUtil.e(TAG, "PsiphonHostService started without ports (socks=$socksPort upstream=$upstreamPort)")
             stopSelf()
             return START_NOT_STICKY
         }
-        startTunnel(socksPort, upstreamPort)
+        startTunnel(socksPort, upstreamPort, egressRegion)
         // The main process owns the lifecycle: a restart re-delivers the intent,
         // and a stop arrives through stopService → onDestroy.
         return START_NOT_STICKY
     }
 
-    private fun startTunnel(socksPort: Int, upstreamPort: Int) {
+    private fun startTunnel(socksPort: Int, upstreamPort: Int, egressRegion: String) {
         stopTunnel()
         try {
             val listening = CountDownLatch(1)
@@ -57,7 +58,7 @@ class PsiphonHostService : Service() {
                 override fun getContext(): Context = applicationContext
 
                 override fun getPsiphonConfig(): String =
-                    buildConfigJson(applicationContext, socksPort, upstreamPort)
+                    buildConfigJson(applicationContext, socksPort, upstreamPort, egressRegion)
 
                 override fun onListeningSocksProxyPort(port: Int) {
                     LogUtil.i(TAG, "Psiphon local SOCKS listening on 127.0.0.1:$port")
@@ -123,7 +124,7 @@ class PsiphonHostService : Service() {
      * Minimal Psiphon client config. The core parses this with a plain
      * json.Unmarshal, so unknown keys are ignored across library versions.
      */
-    private fun buildConfigJson(context: Context, socksPort: Int, upstreamPort: Int): String {
+    private fun buildConfigJson(context: Context, socksPort: Int, upstreamPort: Int, egressRegion: String): String {
         val dataDir = java.io.File(context.filesDir, "psiphon").apply { mkdirs() }
         return JSONObject().apply {
             put("DataStoreTempDirectory", dataDir.absolutePath)
@@ -139,6 +140,11 @@ class PsiphonHostService : Service() {
             put("UpstreamProxyURL", "socks5://127.0.0.1:$upstreamPort")
             // Only the SOCKS proxy is needed; xray never dials Psiphon's HTTP proxy.
             put("DisableLocalHTTPProxy", true)
+            // ISO 3166-1 alpha-2 exit pin; empty means Psiphon's own
+            // best-performing selection.
+            if (egressRegion.isNotEmpty()) {
+                put("EgressRegion", egressRegion)
+            }
         }.toString()
     }
 

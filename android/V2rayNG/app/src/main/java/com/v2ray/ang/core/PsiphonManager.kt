@@ -29,6 +29,7 @@ object PsiphonManager {
 
     const val EXTRA_SOCKS_PORT = "extra_psiphon_socks_port"
     const val EXTRA_UPSTREAM_PORT = "extra_psiphon_upstream_port"
+    const val EXTRA_EGRESS_REGION = "extra_psiphon_egress_region"
 
     /**
      * Whether this session should carry app traffic through Psiphon.
@@ -52,9 +53,13 @@ object PsiphonManager {
      */
     fun startUpstreamProxy(context: Context, socksPort: Int, upstreamPort: Int): Boolean {
         return try {
+            // "" = let Psiphon pick its best-performing exit; a country code pins it.
+            val egressRegion =
+                MmkvManager.decodeSettingsString(AppConfig.PREF_PSIPHON_EGRESS_REGION, "") ?: ""
             val intent = hostServiceIntent(context)
                 .putExtra(EXTRA_SOCKS_PORT, socksPort)
                 .putExtra(EXTRA_UPSTREAM_PORT, upstreamPort)
+                .putExtra(EXTRA_EGRESS_REGION, egressRegion)
             context.startService(intent)
             val ready = awaitListening(socksPort, START_TIMEOUT_MS)
             if (ready) {

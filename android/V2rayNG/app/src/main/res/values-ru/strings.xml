@@ -578,4 +578,6 @@
     <string name="runtime_upload_label">Отправка</string>
     <string name="runtime_network_label">Сеть</string>
     <string name="runtime_exit_ip_label">Выходной IP VPN</string>
+    <string name="title_pref_psiphon_egress_region">Страна выхода Psiphon</string>
+    <string name="psiphon_egress_auto">Автоматически (лучшая производительность)</string>
 </resources>

@@ -572,4 +572,6 @@
     <string name="runtime_upload_label">Tải lên</string>
     <string name="runtime_network_label">Mạng</string>
     <string name="runtime_exit_ip_label">IP đầu ra VPN</string>
+    <string name="title_pref_psiphon_egress_region">Quốc gia thoát Psiphon</string>
+    <string name="psiphon_egress_auto">Tự động (hiệu suất tốt nhất)</string>
 </resources>

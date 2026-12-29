@@ -582,4 +582,6 @@
     <string name="runtime_upload_label">الرفع</string>
     <string name="runtime_network_label">الشبكة</string>
     <string name="runtime_exit_ip_label">عنوان IP لخروج VPN</string>
+    <string name="title_pref_psiphon_egress_region">بلد الخروج عبر Psiphon</string>
+    <string name="psiphon_egress_auto">تلقائي (أفضل أداء)</string>
 </resources>

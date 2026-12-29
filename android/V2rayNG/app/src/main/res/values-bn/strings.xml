@@ -574,4 +574,6 @@
     <string name="runtime_upload_label">আপলোড</string>
     <string name="runtime_network_label">নেটওয়ার্ক</string>
     <string name="runtime_exit_ip_label">VPN বহির্গমন IP</string>
+    <string name="title_pref_psiphon_egress_region">Psiphon এগ্রেস দেশ</string>
+    <string name="psiphon_egress_auto">স্বয়ংক্রিয় (সেরা পারফরম্যান্স)</string>
 </resources>

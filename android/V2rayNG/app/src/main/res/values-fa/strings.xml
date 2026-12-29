@@ -574,4 +574,6 @@
     <string name="runtime_upload_label">آپلود</string>
     <string name="runtime_network_label">شبکه</string>
     <string name="runtime_exit_ip_label">IP خروجی VPN</string>
+    <string name="title_pref_psiphon_egress_region">کشور خروج Psiphon</string>
+    <string name="psiphon_egress_auto">خودکار (بهترین عملکرد)</string>
 </resources>

@@ -572,4 +572,6 @@
     <string name="runtime_upload_label">上傳</string>
     <string name="runtime_network_label">網路</string>
     <string name="runtime_exit_ip_label">VPN 出口 IP</string>
+    <string name="title_pref_psiphon_egress_region">Psiphon 出口國家</string>
+    <string name="psiphon_egress_auto">自動（效能最佳）</string>
 </resources>

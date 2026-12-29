@@ -203,4 +203,6 @@
     <string name="title_pref_remote_dns">အဝေး DNS (UDP/TCP/HTTPS/QUIC၊ မဖြည့်လည်းရ)</string>
     <string name="title_pref_vpn_dns">VPN DNS (IPv4/IPv6 သာ)</string>
     <string name="server_test_timeout">အချိန်ကုန်</string>
+    <string name="title_pref_psiphon_egress_region">Psiphon ထွက်နေရာ နိုင်ငံ</string>
+    <string name="psiphon_egress_auto">အလိုအလျောက် (အမြန်ဆုံး)</string>
 </resources>

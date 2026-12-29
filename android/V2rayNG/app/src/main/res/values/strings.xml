@@ -618,4 +618,6 @@
     <string name="runtime_upload_label">Upload</string>
     <string name="runtime_network_label">Network</string>
     <string name="runtime_exit_ip_label">VPN exit IP</string>
+    <string name="title_pref_psiphon_egress_region">Psiphon exit country</string>
+    <string name="psiphon_egress_auto">Auto (best performance)</string>
 </resources>

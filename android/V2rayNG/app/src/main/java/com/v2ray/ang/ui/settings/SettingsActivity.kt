@@ -149,6 +149,7 @@ fun SettingsScreen(
 
     var enableLocalProxy by rememberMmkvBool(AppConfig.PREF_ENABLE_LOCAL_PROXY, true)
     var extraSecurity by rememberMmkvBool(AppConfig.PREF_EXTRA_SECURITY, false)
+    var psiphonEgressRegion by rememberMmkvString(AppConfig.PREF_PSIPHON_EGRESS_REGION, "")
     var socksPort by rememberMmkvString(AppConfig.PREF_SOCKS_PORT, "")
     var dynamicSocksPort by rememberMmkvBool(AppConfig.PREF_DYNAMIC_SOCKS_PORT, true)
     var socksUsername by rememberMmkvString(AppConfig.PREF_SOCKS_USERNAME, "")
@@ -426,6 +427,30 @@ fun SettingsScreen(
                     summary = stringResource(R.string.summary_pref_extra_security),
                     checked = extraSecurity,
                     onCheckedChange = { extraSecurity = it }
+                )
+                SettingsListItem(
+                    title = stringResource(R.string.title_pref_psiphon_egress_region),
+                    entries = buildList {
+                        add(stringResource(R.string.psiphon_egress_auto))
+                        // Psiphon exit locations; country names stay in English in
+                        // every locale (proper nouns).
+                        addAll(
+                            listOf(
+                                "Singapore", "Japan", "India", "Thailand", "Malaysia",
+                                "Indonesia", "Philippines", "South Korea",
+                                "United States", "United Kingdom", "Germany", "Netherlands",
+                                "France", "Canada", "Australia", "Switzerland",
+                                "Sweden", "Turkey", "Brazil",
+                            )
+                        )
+                    },
+                    values = listOf(
+                        "", "SG", "JP", "IN", "TH", "MY", "ID", "PH", "KR",
+                        "US", "GB", "DE", "NL", "FR", "CA", "AU", "CH", "SE", "TR", "BR",
+                    ),
+                    selectedValue = psiphonEgressRegion,
+                    onSelected = { psiphonEgressRegion = it },
+                    enabled = extraSecurity
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_enable_local_proxy),

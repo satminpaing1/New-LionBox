@@ -575,4 +575,6 @@
     <string name="runtime_upload_label">Yükləmə</string>
     <string name="runtime_network_label">Şəbəkə</string>
     <string name="runtime_exit_ip_label">VPN çıxış IP-si</string>
+    <string name="title_pref_psiphon_egress_region">Psiphon çıxış ölkəsi</string>
+    <string name="psiphon_egress_auto">Avtomatik (ən yaxşı performans)</string>
 </resources>
