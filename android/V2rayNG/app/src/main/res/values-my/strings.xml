@@ -190,6 +190,8 @@
     <string name="summary_pref_sniffing_enabled">ဒေတာမှ ဦးတည်ဒိုမိန်းကို ရှာဖွေပါသည် (မူလအားဖြင့် ဖွင့်ထားသည်)။</string>
     <string name="title_pref_route_only_enabled">routeOnly ဖွင့်ရန်</string>
     <string name="summary_pref_route_only_enabled">ရှာတွေ့သောဒိုမိန်းကို လမ်းကြောင်းရွေးရန်သာ သုံးပြီး ဦးတည်လိပ်စာကို IP အဖြစ် ထိန်းထားပါသည်။</string>
+    <string name="title_pref_extra_security">အပိုလုံခြုံရေး</string>
+    <string name="summary_pref_extra_security">ဆာဗာကနေ Psiphon ကိုဖြတ်ပြီး တိုက်ရိုက်ချိတ်ဆက်ကာ အပိုလုံခြုံရေးအဆင့်တစ်ဆင့် ထပ်ထည့်ပေးပါသည်။</string>
     <string name="title_pref_local_dns_enabled">စက်တွင်း DNS ဖွင့်ရန်</string>
     <string name="summary_pref_local_dns_enabled">Core ၏ DNS စနစ်ဖြင့် ဖြေရှင်းပါသည် (LAN နှင့် ပြည်တွင်းလိပ်စာများကို ကျော်ဖြတ်ရန် အကြံပြုသည်)။</string>
     <string name="title_pref_fake_dns_enabled">FakeDNS ဖွင့်ရန်</string>

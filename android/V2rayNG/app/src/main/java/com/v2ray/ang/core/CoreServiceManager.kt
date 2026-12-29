@@ -19,6 +19,7 @@ import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BrowserDialerMode
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
@@ -282,7 +283,26 @@ object CoreServiceManager {
             // may still be held by a dying core or by another proxy app.
             SettingsManager.prepareRuntimePorts()
         }
-        var result = CoreConfigManager.getV2rayConfig(service, guid)
+
+        // Extra security: Psiphon must be listening before the config that dials it is
+        // built. A failed start falls back to a normal session instead of blocking the
+        // connection (fail-open), and ping tests / custom configs never reach here.
+        val psiphonChain = if (PsiphonManager.shouldEnable(config.configType == EConfigType.CUSTOM)) {
+            val socksPort = Utils.findRandomFreePort()
+            var upstreamPort = Utils.findRandomFreePort()
+            while (upstreamPort == socksPort) {
+                upstreamPort = Utils.findRandomFreePort()
+            }
+            if (PsiphonManager.startUpstreamProxy(service, socksPort, upstreamPort)) {
+                PsiphonChain(localSocksPort = socksPort, upstreamPort = upstreamPort)
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+
+        var result = CoreConfigManager.getV2rayConfig(service, guid, psiphonChain)
         LogUtil.d(AppConfig.TAG, result.content)
         if (!result.status) {
             error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
@@ -321,7 +341,7 @@ object CoreServiceManager {
                 SettingsManager.forceFreeRuntimePorts()
                 // tun2socks already reads the SOCKS port, so it has to be re-pointed at the new one.
                 serviceControl?.get()?.refreshTun2Socks()
-                result = CoreConfigManager.getV2rayConfig(service, guid)
+                result = CoreConfigManager.getV2rayConfig(service, guid, psiphonChain)
                 if (!result.status) {
                     error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
                 }
@@ -378,6 +398,8 @@ object CoreServiceManager {
                 stopNativeCore()
             }
         } finally {
+            // Extra security chain dies with the session; safe when none was started.
+            PsiphonManager.stopTunnel()
             // The next session must allocate again: this port may still be in TIME_WAIT.
             SettingsManager.releaseRuntimePorts()
             coreLifecycle.markStopped()

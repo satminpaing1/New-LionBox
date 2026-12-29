@@ -258,6 +258,14 @@
                 android:value="proxy" />
         </service>
 
+        <!-- Hosts the Psiphon tunnel for the Extra security chain in its own
+             process: Psiphon's AAR and libv2ray both embed gomobile's shared
+             go.Seq runtime, whose native symbols collide inside one process. -->
+        <service
+            android:name=".service.PsiphonHostService"
+            android:exported="false"
+            android:process=":psiphon" />
+
         <service
             android:name=".service.CoreTestService"
             android:exported="false"

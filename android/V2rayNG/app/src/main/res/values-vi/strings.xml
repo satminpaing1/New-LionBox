@@ -211,6 +211,8 @@
     <string name="summary_pref_sniffing_enabled">Phát hiện tên miền đích từ lưu lượng truy cập (bật theo mặc định).</string>
     <string name="title_pref_route_only_enabled">Bật routeOnly</string>
     <string name="summary_pref_route_only_enabled">Chỉ dùng tên miền phát hiện được để định tuyến và giữ địa chỉ đích ở dạng địa chỉ IP.</string>
+    <string name="title_pref_extra_security">Bảo mật bổ sung</string>
+    <string name="summary_pref_extra_security">Điều hướng lưu lượng qua máy chủ rồi qua Psiphon để thêm một lớp mã hóa.</string>
 
     <string name="title_pref_local_dns_enabled">Bật DNS cục bộ</string>
     <string name="summary_pref_local_dns_enabled">DNS được xử lý bởi mô-đun DNS của Xray-core (khuyên dùng nếu cần định tuyến bỏ qua mạng LAN và địa chỉ ở Trung Quốc đại lục).</string>

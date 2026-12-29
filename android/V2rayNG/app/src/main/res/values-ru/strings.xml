@@ -211,6 +211,8 @@
     <string name="summary_pref_sniffing_enabled">Определять домены назначения в трафике (по умолчанию включено)</string>
     <string name="title_pref_route_only_enabled">Домен только для маршрутизации (routeOnly)</string>
     <string name="summary_pref_route_only_enabled">Использовать доменное имя только для маршрутизации и сохранять целевой адрес в виде IP</string>
+    <string name="title_pref_extra_security">Дополнительная безопасность</string>
+    <string name="summary_pref_extra_security">Трафик идёт через сервер, затем через Psiphon — дополнительный слой шифрования.</string>
 
     <string name="title_pref_local_dns_enabled">Использовать локальный сервер DNS</string>
     <string name="summary_pref_local_dns_enabled">Обслуживание выполняется DNS-модулем ядра (в настройках маршрутизации рекомендуется выбрать режим «Все, кроме LAN и Китая»)</string>

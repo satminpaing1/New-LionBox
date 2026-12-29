@@ -211,6 +211,8 @@
     <string name="summary_pref_sniffing_enabled">Trafikdən hədəf domenləri təyin edin (standart olaraq aktivdir).</string>
     <string name="title_pref_route_only_enabled">routeOnly aktivləşdir</string>
     <string name="summary_pref_route_only_enabled">Təyin edilmiş domen adını yalnız marşrutlaşdırma üçün istifadə edin və hədəf ünvanını IP ünvanı olaraq saxlayın.</string>
+    <string name="title_pref_extra_security">Əlavə təhlükəsizlik</string>
+    <string name="summary_pref_extra_security">Trafiq serverdən sonra Psiphon vasitəsilə keçir — əlavə şifrələmə qatı.</string>
 
     <string name="title_pref_local_dns_enabled">Yerli DNS-i aktivləşdir</string>
     <string name="summary_pref_local_dns_enabled">DNS nüvənin DNS modulu tərəfindən emal olunur (LAN və ölkə daxili ünvanları yan keçmək lazımdırsa tövsiyə olunur)</string>

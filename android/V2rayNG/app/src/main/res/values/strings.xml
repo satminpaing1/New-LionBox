@@ -242,6 +242,8 @@
     <string name="summary_pref_sniffing_enabled">Detect destination domains from traffic (enabled by default).</string>
     <string name="title_pref_route_only_enabled">Enable routeOnly</string>
     <string name="summary_pref_route_only_enabled">Use the sniffed domain name for routing only, and keep the target address as the IP address.</string>
+    <string name="title_pref_extra_security">Extra security</string>
+    <string name="summary_pref_extra_security">Send traffic through Psiphon after the server for an extra layer of encryption.</string>
 
     <string name="title_pref_local_dns_enabled">Enable local DNS</string>
     <string name="summary_pref_local_dns_enabled">DNS processed by core‘s DNS module (Recommended if you need routing bypassing LAN and mainland addresses)</string>

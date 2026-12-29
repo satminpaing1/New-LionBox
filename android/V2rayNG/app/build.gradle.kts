@@ -13,8 +13,8 @@ android {
         applicationId = "com.keyconsole.vpn"
         minSdk = 24
         targetSdk = 37
-        versionCode = 791
-        versionName = "2.3.15.37"
+        versionCode = 792
+        versionName = "2.3.15.38"
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
         splits {

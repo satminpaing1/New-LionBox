@@ -211,6 +211,8 @@
     <string name="summary_pref_sniffing_enabled">从流量中探测目标域名（默认启用）。</string>
     <string name="title_pref_route_only_enabled">启用 routeOnly</string>
     <string name="summary_pref_route_only_enabled">将嗅探得到的域名仅用于路由，代理目标地址仍为 IP</string>
+    <string name="title_pref_extra_security">额外安全</string>
+    <string name="summary_pref_extra_security">流量经服务器后再通过 Psiphon 中转，增加一层加密保护。</string>
 
     <string name="title_pref_local_dns_enabled">启用本地 DNS</string>
     <string name="summary_pref_local_dns_enabled">DNS 由核心的 DNS 模块处理（需要绕过局域网和中国大陆地址的路由时建议启用）。</string>

@@ -65,6 +65,7 @@ object AppConfig {
     const val PREF_PREFER_IPV6 = "pref_prefer_ipv6"
     const val PREF_PROXY_SHARING = "pref_proxy_sharing_enabled"
     const val PREF_ENABLE_LOCAL_PROXY = "pref_enable_local_proxy"
+    const val PREF_EXTRA_SECURITY = "pref_extra_security"
     const val PREF_SOCKS_PORT = "pref_socks_port"
     const val PREF_DYNAMIC_SOCKS_PORT = "pref_dynamic_socks_port"
     const val PREF_RUNTIME_SOCKS_PORT = "pref_runtime_socks_port"
@@ -122,6 +123,10 @@ object AppConfig {
     const val TAG_DOMESTIC_DNS = "domestic-dns"
     const val TAG_BALANCER = "balancer-main"
     const val TAG_BALANCER_PRE = "balancer"
+
+    /** Extra security chain: final hop into Psiphon, and the inbound carrying Psiphon's own traffic. */
+    const val TAG_PSIPHON = "psiphon-socks"
+    const val TAG_PSIPHON_UPSTREAM = "psiphon-upstream"
 
     /** Network-related constants. */
     const val UPLINK = "uplink"
