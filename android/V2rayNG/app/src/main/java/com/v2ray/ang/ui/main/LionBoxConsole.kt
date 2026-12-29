@@ -317,7 +317,7 @@ internal fun LionBoxConsole(
                         }
                     }
                     item(key = "traffic") { TrafficStats(uiState) }
-                    item(key = "runtime") { RuntimeStats(uiState, selected) }
+                    item(key = "runtime") { RuntimeStats(uiState) }
                 }
                 if (tab == LionBoxTab.Dashboard) {
                     item(key = "selected_server") {
