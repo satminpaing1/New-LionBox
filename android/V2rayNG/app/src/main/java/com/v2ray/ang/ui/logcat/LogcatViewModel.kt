@@ -64,7 +64,8 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
         lst.add("-s")
         lst.add("GoLog,${AppConfig.ANG_PACKAGE},AndroidRuntime,System.err")
         val process = Runtime.getRuntime().exec(lst.toTypedArray())
-        return process.inputStream.bufferedReader().use { it.readLines() }.reversed()
+        val lines = process.inputStream.bufferedReader().use { it.readLines() }
+        return dropFrameworkNoise(lines).reversed()
     }
 
     fun copyLogcat() {
@@ -103,6 +104,49 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
 }
 
 data class LogcatEntry(val key: String, val text: String)
+
+/**
+ * Removes the OS's PerfDebug stack dumps from the raw logcat lines.
+ *
+ * The framework's version-control probe opens a file that does not exist on most devices and
+ * prints the resulting `ErrnoException` stack trace to `System.err` inside every app process,
+ * so the Log screen would otherwise fill with lines the app never wrote. The dump's message
+ * lines arrive before its frames, so System.err lines are held back until the next
+ * non-System.err line proves they are real; a `PerfDebugMonitor` frame discards them and
+ * drops the rest of that stack.
+ */
+internal fun dropFrameworkNoise(lines: List<String>): List<String> {
+    val kept = ArrayList<String>(lines.size)
+    val pending = ArrayList<String>()
+    var skippingStack = false
+
+    fun flushPending() {
+        kept.addAll(pending)
+        pending.clear()
+    }
+
+    for (line in lines) {
+        if (!line.contains("System.err")) {
+            flushPending()
+            skippingStack = false
+            kept.add(line)
+            continue
+        }
+        if (line.contains("PerfDebugMonitor")) {
+            pending.clear()
+            skippingStack = true
+            continue
+        }
+        if (skippingStack) {
+            val payload = line.substringAfterLast(": ", "")
+            if (payload.startsWith("at ") || payload.startsWith("...")) continue
+            skippingStack = false
+        }
+        pending.add(line)
+    }
+    flushPending()
+    return kept
+}
 
 internal fun createLogcatEntries(logs: List<String>): List<LogcatEntry> {
     val occurrences = HashMap<String, Int>()

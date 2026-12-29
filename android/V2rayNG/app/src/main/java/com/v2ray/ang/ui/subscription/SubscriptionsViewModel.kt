@@ -46,11 +46,16 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
 
     fun remove(subId: String): Boolean {
         val existed = subscriptions.removeAll { it.guid == subId }
-        // Always delete from storage and flag the refresh: the in-memory list can be stale,
-        // and a skipped delete is what leaves the group tab behind on the Servers page.
-        SettingsManager.removeSubscriptionWithDefault(subId)
+        // Flag the refresh before touching storage: even a failed delete must rebuild the
+        // tab list, and a stale in-memory entry must never leave the group tab behind.
         SettingsChangeManager.makeSetupGroupTab()
-        _subsFlow.value = subscriptions.toList()
+        try {
+            SettingsManager.removeSubscriptionWithDefault(subId)
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to remove subscription $subId", e)
+        }
+        // Re-sync from storage so this list can never drift from what the tabs are built from.
+        reload()
         return existed
     }
 

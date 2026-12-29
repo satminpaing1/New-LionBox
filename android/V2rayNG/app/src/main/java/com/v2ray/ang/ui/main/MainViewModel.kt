@@ -718,6 +718,17 @@ class MainViewModel(
         }.also { setupGroupJob = it }
     }
 
+    /**
+     * Cheap tab-list rebuild from storage, run on every return to the Servers screen.
+     * A missed or already-consumed refresh flag would otherwise leave a deleted group tab
+     * (or an old subscription name) on screen; while a flagged refresh is already in flight
+     * this steps aside so it is not cancelled halfway.
+     */
+    fun reconcileGroupTabs() {
+        if (setupGroupJob?.isActive == true) return
+        setupGroupTab(forceRefresh = false)
+    }
+
     // ---------- Business actions (coroutine-based) ----------
     private fun importBatchConfig(configText: String) {
         launchLoading {

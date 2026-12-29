@@ -1089,8 +1089,10 @@ private fun AutoSelectCard(enabled: Boolean, onClick: () -> Unit) {
                     checkedTrackColor = if (darkTheme) Color(0xFF6366F1) else GlassTokens.accent,
                     checkedBorderColor = Color.Transparent,
                     uncheckedThumbColor = if (darkTheme) Color(0xFFE2E8F0) else Color.White,
-                    uncheckedTrackColor = if (darkTheme) Color(0x33FFFFFF) else Color(0x99FFFFFF),
-                    uncheckedBorderColor = Color.Transparent
+                    // In light mode a 60%-white track on the white card made the off state
+                    // invisible; a slate track with a visible border keeps it readable.
+                    uncheckedTrackColor = if (darkTheme) Color(0x33FFFFFF) else Color(0xFFCBD5E1),
+                    uncheckedBorderColor = if (darkTheme) Color.Transparent else Color(0xFF94A3B8)
                 )
             )
         }
