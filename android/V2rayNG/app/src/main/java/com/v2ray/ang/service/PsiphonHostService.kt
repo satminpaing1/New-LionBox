@@ -11,6 +11,7 @@ import com.v2ray.ang.core.PsiphonManager
 import com.v2ray.ang.core.PsiphonRegions
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.util.LogUtil
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -217,6 +218,13 @@ class PsiphonHostService : Service() {
             put("UpstreamProxyURL", "socks5://127.0.0.1:$upstreamPort")
             // Only the SOCKS proxy is needed; xray never dials Psiphon's HTTP proxy.
             put("DisableLocalHTTPProxy", true)
+            // The Psiphon hop always rides behind the user's proxy: the core only needs the TCP
+            // tunnel protocols that accept an upstream proxy. Network-local tactics are skipped
+            // for the same reason Hiddify does behind a detour — they describe the client's own
+            // network, and the provider restrictions they carry were skipping every server of
+            // some regions (for example Japan) even though those exits answer fine.
+            put("DisableTactics", true)
+            put("LimitTunnelProtocols", JSONArray(CHAINED_TUNNEL_PROTOCOLS))
             // ISO 3166-1 alpha-2 exit pin; empty means Psiphon's own
             // best-performing selection.
             if (egressRegion.isNotEmpty()) {
@@ -230,6 +238,19 @@ class PsiphonHostService : Service() {
         private const val LISTEN_TIMEOUT_SECONDS = 6L
         /** How long a pinned region gets to connect before falling back to Auto. */
         private const val REGION_FALLBACK_DELAY_MS = 15_000L
+
+        /** TCP tunnel protocols that work through an upstream SOCKS proxy (no QUIC/in-proxy). */
+        private val CHAINED_TUNNEL_PROTOCOLS = listOf(
+            "SSH",
+            "OSSH",
+            "TLS-OSSH",
+            "UNFRONTED-MEEK-OSSH",
+            "UNFRONTED-MEEK-HTTPS-OSSH",
+            "UNFRONTED-MEEK-SESSION-TICKET-OSSH",
+            "SHADOWSOCKS-OSSH",
+            "FRONTED-MEEK-OSSH",
+            "FRONTED-MEEK-HTTP-OSSH",
+        )
 
         private const val PROPAGATION_CHANNEL_ID = "FFFFFFFFFFFFFFFF"
         private const val SPONSOR_ID = "FFFFFFFFFFFFFFFF"
