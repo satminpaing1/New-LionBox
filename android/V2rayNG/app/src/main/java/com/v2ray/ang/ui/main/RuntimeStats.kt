@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
@@ -41,25 +42,54 @@ internal fun RuntimeStats(ui: MainUiState) {
             Text(stringResource(R.string.runtime_exit_ip_label), fontSize = 14.sp, color = glassTextLabel())
             when {
                 !ui.isRunning -> Text(unavailable, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = glassTextPrimary())
-                stats == null || stats.ipLookupState == "loading" -> Text(stringResource(R.string.runtime_ip_loading), fontSize = 14.sp, color = glassTextSecondary())
-                stats.ipLookupState != "ready" -> Text(stringResource(R.string.runtime_ip_error), fontSize = 14.sp, color = glassTextSecondary())
-                else -> {
-                    val country = stats.countryName?.takeIf { it.isNotBlank() } ?: stats.countryCode?.takeIf { it.isNotBlank() } ?: unavailable
-                    val flag = countryFlag(stats.countryCode).orEmpty()
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (flag.isNotBlank()) {
-                            Text(flag, fontSize = 20.sp)
-                        }
-                        Text(
-                            country,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = glassTextPrimary()
-                        )
-                    }
-                    Text(stats.ipAddress ?: unavailable, fontSize = 15.sp, color = glassTextLabel())
+                stats == null -> Text(stringResource(R.string.runtime_ip_loading), fontSize = 14.sp, color = glassTextSecondary())
+                stats.extraSecurityActive -> {
+                    // Extra security: the selected server's own exit on top, then the
+                    // Psiphon exit underneath, with a downward arrow between them.
+                    ExitEndpointBlock(stats.keyIpLookupState, stats.keyIpAddress, stats.keyCountryCode, stats.keyCountryName, unavailable)
+                    Text(
+                        "\u2193",
+                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = 18.sp,
+                        color = glassTextSecondary(),
+                        textAlign = TextAlign.Center
+                    )
+                    ExitEndpointBlock(stats.ipLookupState, stats.ipAddress, stats.countryCode, stats.countryName, unavailable)
                 }
+                stats.ipLookupState == "loading" -> Text(stringResource(R.string.runtime_ip_loading), fontSize = 14.sp, color = glassTextSecondary())
+                stats.ipLookupState != "ready" -> Text(stringResource(R.string.runtime_ip_error), fontSize = 14.sp, color = glassTextSecondary())
+                else -> ExitEndpointBlock(stats.ipLookupState, stats.ipAddress, stats.countryCode, stats.countryName, unavailable)
             }
+        }
+    }
+}
+
+@Composable
+private fun ExitEndpointBlock(
+    state: String,
+    ipAddress: String?,
+    countryCode: String?,
+    countryName: String?,
+    unavailable: String,
+) {
+    when {
+        state == "loading" -> Text(stringResource(R.string.runtime_ip_loading), fontSize = 14.sp, color = glassTextSecondary())
+        state != "ready" || ipAddress.isNullOrBlank() -> Text(stringResource(R.string.runtime_ip_error), fontSize = 14.sp, color = glassTextSecondary())
+        else -> {
+            val country = countryName?.takeIf { it.isNotBlank() } ?: countryCode?.takeIf { it.isNotBlank() } ?: unavailable
+            val flag = countryFlag(countryCode).orEmpty()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (flag.isNotBlank()) {
+                    Text(flag, fontSize = 20.sp)
+                }
+                Text(
+                    country,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = glassTextPrimary()
+                )
+            }
+            Text(ipAddress, fontSize = 15.sp, color = glassTextLabel())
         }
     }
 }

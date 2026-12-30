@@ -11,4 +11,11 @@ data class RuntimeTelemetry(
     val countryCode: String? = null,
     val countryName: String? = null,
     val ipLookupState: String = "loading",
+    /** True while the Extra security (Psiphon) chain carries this session's TCP traffic. */
+    val extraSecurityActive: Boolean = false,
+    /** The selected server's own exit (looked up through the server, bypassing Psiphon). */
+    val keyIpAddress: String? = null,
+    val keyCountryCode: String? = null,
+    val keyCountryName: String? = null,
+    val keyIpLookupState: String = "none",
 ) : Serializable

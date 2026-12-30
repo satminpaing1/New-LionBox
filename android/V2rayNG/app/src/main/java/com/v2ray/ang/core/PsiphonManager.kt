@@ -54,8 +54,9 @@ object PsiphonManager {
     fun startUpstreamProxy(context: Context, socksPort: Int, upstreamPort: Int): Boolean {
         return try {
             // "" = let Psiphon pick its best-performing exit; a country code pins it.
-            val egressRegion =
-                MmkvManager.decodeSettingsString(AppConfig.PREF_PSIPHON_EGRESS_REGION, "") ?: ""
+            val egressRegion = PsiphonRegions.normalize(
+                MmkvManager.decodeSettingsString(AppConfig.PREF_PSIPHON_EGRESS_REGION, "")
+            )
             val intent = hostServiceIntent(context)
                 .putExtra(EXTRA_SOCKS_PORT, socksPort)
                 .putExtra(EXTRA_UPSTREAM_PORT, upstreamPort)

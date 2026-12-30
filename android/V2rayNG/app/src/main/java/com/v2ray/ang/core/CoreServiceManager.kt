@@ -76,6 +76,13 @@ object CoreServiceManager {
     @Volatile private var underlyingNetwork: android.net.Network? = null
     @Volatile private var runtimeEndpoint: SpeedtestManager.RemoteEndpointInfo? = null
     @Volatile private var ipLookupState = "loading"
+    // Extra security chain: the selected server's own exit (looked up through the
+    // psiphon-upstream inbound, which routes straight to the server outbound) alongside
+    // the Psiphon exit (the regular lookup through the chain).
+    @Volatile private var keyRuntimeEndpoint: SpeedtestManager.RemoteEndpointInfo? = null
+    @Volatile private var keyIpLookupState = "none"
+    @Volatile private var activePsiphonUpstreamPort = 0
+    private var keyIpLookupJob: kotlinx.coroutines.Job? = null
     private val runtimeGeneration = java.util.concurrent.atomic.AtomicLong()
 
     private fun startRuntime(service: Service) {
@@ -91,24 +98,99 @@ object CoreServiceManager {
     private fun refreshRuntimeEndpoint() {
         val generation = runtimeGeneration.incrementAndGet()
         ipLookupJob?.cancel()
+        keyIpLookupJob?.cancel()
         runtimeEndpoint = null
+        keyRuntimeEndpoint = null
         ipLookupState = "loading"
+        val keyPort = activePsiphonUpstreamPort
+        keyIpLookupState = if (keyPort > 0) "loading" else "none"
         ipLookupJob = runtimeLookupScope.launch(Dispatchers.IO) {
-            val endpoint = try {
-                SpeedtestManager.getRemoteIPInfo(useDefaultEndpoint = true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
+            val extraSecurity = MmkvManager.decodeSettingsBool(AppConfig.PREF_EXTRA_SECURITY, false)
+            // Extra security (Psiphon) can take a while to finish connecting after the
+            // core starts (including a pinned egress region that has to fall back to
+            // Auto), so retry long enough to cover that before showing "unavailable",
+            // while still failing fast for normal sessions.
+            val attempts = if (extraSecurity) 20 else 2
+            for (attempt in 0 until attempts) {
+                if (generation != runtimeGeneration.get()) return@launch
+                val endpoint = try {
+                    SpeedtestManager.getRemoteIPInfo(useDefaultEndpoint = true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val ready = endpoint?.ipAddress != null && countryFlag(endpoint.countryCode) != null
+                if (ready) {
+                    withContext(Dispatchers.Main) {
+                        if (isRunning() && runtimeGeneration.get() == generation) {
+                            runtimeEndpoint = endpoint
+                            ipLookupState = "ready"
+                        }
+                    }
+                    return@launch
+                }
+                if (attempt < attempts - 1) {
+                    delay(if (extraSecurity) 3_000L else 1_500L)
+                }
             }
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
             withContext(Dispatchers.Main) {
                 if (isRunning() && runtimeGeneration.get() == generation) {
-                    runtimeEndpoint = endpoint
-                    ipLookupState = if (endpoint?.ipAddress != null && countryFlag(endpoint.countryCode) != null) "ready" else "error"
+                    ipLookupState = "error"
                 }
             }
         }
+        if (keyPort > 0) {
+            // The selected server answers as soon as the core is up (it does not wait for
+            // Psiphon), so this usually resolves long before the Psiphon exit lookup.
+            keyIpLookupJob = runtimeLookupScope.launch(Dispatchers.IO) {
+                val attempts = 8
+                for (attempt in 0 until attempts) {
+                    if (generation != runtimeGeneration.get()) return@launch
+                    val endpoint = try {
+                        fetchKeyServerEndpoint(keyPort)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null
+                    }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    val ready = endpoint?.ipAddress != null && countryFlag(endpoint.countryCode) != null
+                    if (ready) {
+                        withContext(Dispatchers.Main) {
+                            if (isRunning() && runtimeGeneration.get() == generation) {
+                                keyRuntimeEndpoint = endpoint
+                                keyIpLookupState = "ready"
+                            }
+                        }
+                        return@launch
+                    }
+                    if (attempt < attempts - 1) {
+                        delay(2_000L)
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    if (isRunning() && runtimeGeneration.get() == generation) {
+                        keyIpLookupState = "error"
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Looks up the selected server's own exit IP by asking through the psiphon-upstream
+     * inbound: its first routing rule sends everything arriving there straight to the
+     * server outbound, so the answer never passes through Psiphon.
+     */
+    private fun fetchKeyServerEndpoint(upstreamPort: Int): SpeedtestManager.RemoteEndpointInfo? {
+        val body = TunnelLatencyProbe.fetch(
+            Socks5Endpoint(AppConfig.LOOPBACK, upstreamPort),
+            AppConfig.IP_API_URL,
+            6_000L,
+        ) ?: return null
+        return SpeedtestManager.parseRemoteIPInfo(body)
     }
 
     @Synchronized
@@ -127,12 +209,18 @@ object CoreServiceManager {
             else -> "unknown"
         }
         val endpoint = runtimeEndpoint
+        val keyEndpoint = keyRuntimeEndpoint
         MessageHelper.sendMsg2UI(service, AppConfig.MSG_RUNTIME_TELEMETRY, sample.copy(
             transport = transport,
             ipAddress = endpoint?.ipAddress,
             countryCode = endpoint?.countryCode,
             countryName = endpoint?.countryName ?: endpoint?.country,
             ipLookupState = ipLookupState,
+            extraSecurityActive = keyIpLookupState != "none",
+            keyIpAddress = keyEndpoint?.ipAddress,
+            keyCountryCode = keyEndpoint?.countryCode,
+            keyCountryName = keyEndpoint?.countryName ?: keyEndpoint?.country,
+            keyIpLookupState = keyIpLookupState,
         ))
     }
 
@@ -142,7 +230,12 @@ object CoreServiceManager {
         runtimeGeneration.incrementAndGet()
         ipLookupJob?.cancel()
         ipLookupJob = null
+        keyIpLookupJob?.cancel()
+        keyIpLookupJob = null
         runtimeEndpoint = null
+        keyRuntimeEndpoint = null
+        keyIpLookupState = "none"
+        activePsiphonUpstreamPort = 0
         underlyingNetwork = null
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
@@ -301,6 +394,7 @@ object CoreServiceManager {
         } else {
             null
         }
+        activePsiphonUpstreamPort = psiphonChain?.upstreamPort ?: 0
 
         var result = CoreConfigManager.getV2rayConfig(service, guid, psiphonChain)
         LogUtil.d(AppConfig.TAG, result.content)

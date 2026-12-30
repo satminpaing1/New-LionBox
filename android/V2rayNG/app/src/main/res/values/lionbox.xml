@@ -42,4 +42,6 @@
     <string name="lion_no_internet_body">This server may be blocked by your network. Try switching to another server.</string>
     <string name="lion_no_internet_switch">Switch Server</string>
     <string name="lion_no_internet_retry">Retry</string>
+    <string name="lion_quick_settings">Quick settings</string>
+    <string name="lion_quick_settings_detail">Control Extra security and exit country.</string>
 </resources>

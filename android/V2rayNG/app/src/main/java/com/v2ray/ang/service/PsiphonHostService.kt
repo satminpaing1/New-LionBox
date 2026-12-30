@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import ca.psiphon.PsiphonTunnel
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.core.PsiphonManager
+import com.v2ray.ang.core.PsiphonRegions
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.util.LogUtil
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
@@ -33,6 +36,13 @@ class PsiphonHostService : Service() {
     @Volatile
     private var tunnel: PsiphonTunnel? = null
 
+    /** Bumped on every start/stop so stale callbacks and pending fallback timers are ignored. */
+    @Volatile
+    private var generation = 0
+
+    @Volatile
+    private var connected = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -50,8 +60,11 @@ class PsiphonHostService : Service() {
         return START_NOT_STICKY
     }
 
+    @Synchronized
     private fun startTunnel(socksPort: Int, upstreamPort: Int, egressRegion: String) {
         stopTunnel()
+        val token = generation
+        connected = false
         try {
             val listening = CountDownLatch(1)
             val hostService = object : PsiphonTunnel.HostService {
@@ -70,12 +83,29 @@ class PsiphonHostService : Service() {
                     listening.countDown()
                 }
 
+                override fun onConnecting() {
+                    LogUtil.i(TAG, "Psiphon connecting")
+                }
+
                 override fun onConnected() {
+                    if (generation == token) connected = true
                     LogUtil.i(TAG, "Psiphon tunnel connected")
                 }
 
                 override fun onUpstreamProxyError(message: String) {
                     LogUtil.w(TAG, "Psiphon upstream proxy error: $message")
+                }
+
+                override fun onConnectedServerRegion(region: String) {
+                    LogUtil.i(TAG, "Psiphon connected server region: $region")
+                }
+
+                override fun onAvailableEgressRegions(regions: MutableList<String>) {
+                    LogUtil.i(TAG, "Psiphon available egress regions: ${regions.joinToString(",")}")
+                }
+
+                override fun onDiagnosticMessage(message: String) {
+                    LogUtil.d(TAG, "Psiphon diagnostic: $message")
                 }
             }
 
@@ -101,15 +131,54 @@ class PsiphonHostService : Service() {
             LogUtil.e(TAG, "Failed to start Psiphon: ${e.message}", e)
             stopTunnel()
             stopSelf()
+            return
+        }
+        if (egressRegion.isNotEmpty()) {
+            scheduleRegionFallback(token, socksPort, upstreamPort, egressRegion)
         }
     }
 
+    /**
+     * A pinned egress region can be unreachable on Psiphon's side: the local SOCKS port
+     * comes up, but the tunnel never finishes connecting and every app connection is
+     * rejected. If the pin has not connected after [REGION_FALLBACK_DELAY_MS], restart
+     * the tunnel without a pin so Psiphon picks a working exit instead of leaving the
+     * device with no internet.
+     */
+    private fun scheduleRegionFallback(token: Int, socksPort: Int, upstreamPort: Int, egressRegion: String) {
+        thread(name = "psiphon-region-fallback") {
+            try {
+                Thread.sleep(REGION_FALLBACK_DELAY_MS)
+            } catch (_: InterruptedException) {
+                return@thread
+            }
+            if (generation != token || connected) return@thread
+            LogUtil.w(
+                TAG,
+                "Psiphon egress region $egressRegion did not connect within ${REGION_FALLBACK_DELAY_MS}ms; " +
+                    "retrying with automatic region"
+            )
+            // Keep the saved choice in line with what is actually used so Quick Settings
+            // shows Auto and later sessions connect without waiting for the fallback again.
+            try {
+                MmkvManager.encodeSettings(AppConfig.PREF_PSIPHON_EGRESS_REGION, PsiphonRegions.AUTO)
+            } catch (e: Exception) {
+                LogUtil.w(TAG, "Could not clear pinned Psiphon region: ${e.message}")
+            }
+            startTunnel(socksPort, upstreamPort, "")
+        }
+    }
+
+    @Synchronized
     override fun onDestroy() {
         stopTunnel()
         super.onDestroy()
     }
 
+    @Synchronized
     private fun stopTunnel() {
+        generation++
+        connected = false
         val instance = tunnel ?: return
         tunnel = null
         try {
@@ -123,15 +192,23 @@ class PsiphonHostService : Service() {
     /**
      * Minimal Psiphon client config. The core parses this with a plain
      * json.Unmarshal, so unknown keys are ignored across library versions.
+     *
+     * The identifiers below are the public placeholder values (all-F and
+     * "test") that open-source Psiphon clients ship with; tunnel-core rejects a
+     * config that omits them. The remote server list is signed with Psiphon's
+     * published key and gives the library the current pool of entry servers.
      */
     private fun buildConfigJson(context: Context, socksPort: Int, upstreamPort: Int, egressRegion: String): String {
         val dataDir = java.io.File(context.filesDir, "psiphon").apply { mkdirs() }
         return JSONObject().apply {
-            put("DataStoreTempDirectory", dataDir.absolutePath)
-            // Official clients format the platform as <App>-<version>; reported to
-            // Psiphon servers for aggregate statistics only.
-            put("ClientPlatform", "LionBox-${BuildConfig.VERSION_NAME}")
+            put("PropagationChannelId", PROPAGATION_CHANNEL_ID)
+            put("SponsorId", SPONSOR_ID)
+            put("NetworkID", NETWORK_ID)
             put("ClientVersion", BuildConfig.VERSION_CODE.toString())
+            put("DataRootDirectory", dataDir.absolutePath)
+            put("RemoteServerListUrl", REMOTE_SERVER_LIST_URL)
+            put("RemoteServerListDownloadFilename", REMOTE_SERVER_LIST_FILENAME)
+            put("RemoteServerListSignaturePublicKey", REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY)
             // Fixed port: the main process dials it as xray's final hop and polls
             // it for readiness.
             put("LocalSocksProxyPort", socksPort)
@@ -151,5 +228,16 @@ class PsiphonHostService : Service() {
     companion object {
         private const val TAG = "PsiphonHost"
         private const val LISTEN_TIMEOUT_SECONDS = 6L
+        /** How long a pinned region gets to connect before falling back to Auto. */
+        private const val REGION_FALLBACK_DELAY_MS = 15_000L
+
+        private const val PROPAGATION_CHANNEL_ID = "FFFFFFFFFFFFFFFF"
+        private const val SPONSOR_ID = "FFFFFFFFFFFFFFFF"
+        private const val NETWORK_ID = "test"
+        private const val REMOTE_SERVER_LIST_FILENAME = "remote_server_list"
+        private const val REMOTE_SERVER_LIST_URL =
+            "https://s3.amazonaws.com//psiphon/web/mjr4-p23r-puwl/server_list_compressed"
+        private const val REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY =
+            "MIICIDANBgkqhkiG9w0BAQEFAAOCAg0AMIICCAKCAgEAt7Ls+/39r+T6zNW7GiVpJfzq/xvL9SBH5rIFnk0RXYEYavax3WS6HOD35eTAqn8AniOwiH+DOkvgSKF2caqk/y1dfq47Pdymtwzp9ikpB1C5OfAysXzBiwVJlCdajBKvBZDerV1cMvRzCKvKwRmvDmHgphQQ7WfXIGbRbmmk6opMBh3roE42KcotLFtqp0RRwLtcBRNtCdsrVsjiI1Lqz/lH+T61sGjSjQ3CHMuZYSQJZo/KrvzgQXpkaCTdbObxHqb6/+i1qaVOfEsvjoiyzTxJADvSytVtcTjijhPEV6XskJVHE1Zgl+7rATr/pDQkw6DPCNBS1+Y6fy7GstZALQXwEDN/qhQI9kWkHijT8ns+i1vGg00Mk/6J75arLhqcodWsdeG/M/moWgqQAnlZAGVtJI1OgeF5fsPpXu4kctOfuZlGjVZXQNW34aOzm8r8S0eVZitPlbhcPiR4gT/aSMz/wd8lZlzZYsje/Jr8u/YtlwjjreZrGRmG8KMOzukV3lLmMppXFMvl4bxv6YFEmIuTsOhbLTwFgh7KYNjodLj/LsqRVfwz31PgWQFTEPICV7GCvgVlPRxnofqKSjgTWI4mxDhBpVcATvaoBl1L/6WLbFvBsoAUBItWwctO2xalKxF5szhGm8lccoc5MZr8kfE0uxMgsxz4er68iCID+rsCAQM="
     }
 }

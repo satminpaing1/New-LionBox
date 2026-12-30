@@ -132,6 +132,21 @@ class MainActivity : HelperBaseComponentActivity() {
                             LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
                         }
                     }
+                    is MainAction.SetExtraSecurity -> {
+                        MmkvManager.encodeSettings(AppConfig.PREF_EXTRA_SECURITY, action.enabled)
+                        if (mainViewModel.uiState.value.isRunning) {
+                            LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+                        }
+                    }
+                    is MainAction.SetPsiphonRegion -> {
+                        MmkvManager.encodeSettings(
+                            AppConfig.PREF_PSIPHON_EGRESS_REGION,
+                            com.v2ray.ang.core.PsiphonRegions.normalize(action.code)
+                        )
+                        if (mainViewModel.uiState.value.isRunning) {
+                            LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+                        }
+                    }
                     MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
                     is MainAction.SelectServer -> setSelectServer(action.guid)
                     is MainAction.EditServer -> editServer(action.guid, action.profile)

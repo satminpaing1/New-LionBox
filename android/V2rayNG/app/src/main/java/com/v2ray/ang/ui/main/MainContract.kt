@@ -87,4 +87,7 @@ sealed interface MainAction {
 
     /** Warning banner "Switch Server" while Auto (fastest) is on: pick and connect the fastest. */
     data object ReconnectFastestServer : MainAction
+
+    data class SetExtraSecurity(val enabled: Boolean) : MainAction
+    data class SetPsiphonRegion(val code: String) : MainAction
 }

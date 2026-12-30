@@ -240,13 +240,11 @@ object CoreConfigManager {
                 V2rayConfig.OutboundBean(
                     tag = AppConfig.TAG_PSIPHON,
                     protocol = "socks",
+                    // Xray v26 removed the legacy "settings.servers" list for the
+                    // SOCKS outbound; the endpoint must sit flat in settings.
                     settings = V2rayConfig.OutboundBean.OutSettingsBean(
-                        servers = listOf(
-                            V2rayConfig.OutboundBean.OutSettingsBean.SocksServerBean(
-                                address = AppConfig.LOOPBACK,
-                                port = psiphonChain.localSocksPort,
-                            ),
-                        ),
+                        address = AppConfig.LOOPBACK,
+                        port = psiphonChain.localSocksPort,
                     ),
                 )
             )
@@ -260,21 +258,58 @@ object CoreConfigManager {
         configureRootModeDns(v2rayConfig)
 
         if (psiphonChain != null) {
-            // Extra security final hop. Psiphon's local SOCKS proxy is TCP-only, so
-            // UDP (games, VoIP, QUIC, DNS) keeps riding the selected server directly
-            // while everything else exits through Psiphon. The api.ip.sb probe is
-            // intentionally not special-cased so the dashboard shows the Psiphon exit.
+            // Extra security: the chain's final hop is Psiphon's local SOCKS proxy
+            // (TCP only). Traffic that user rules send to the main proxy/balancer -
+            // and any traffic they leave unmatched, which would otherwise fall back
+            // to the first outbound (the server itself) - must be split per network:
+            // the TCP part exits through Psiphon, UDP (games, VoIP, QUIC) keeps
+            // riding the selected server directly. Direct/block rules and rules for
+            // other outbounds are left untouched. The api.ip.sb probe is not
+            // special-cased so the dashboard shows the Psiphon exit.
             val serverOutboundTag =
                 if (policyGroupBalancerTags[AppConfig.TAG_PROXY] == null) AppConfig.TAG_PROXY else null
             val serverBalancerTag = policyGroupBalancerTags[AppConfig.TAG_PROXY]
-            v2rayConfig.routing.rules.add(
+            val targetsMainProxy: (V2rayConfig.RoutingBean.RulesBean) -> Boolean = { rule ->
+                if (serverBalancerTag != null) {
+                    rule.balancerTag == serverBalancerTag
+                } else {
+                    rule.outboundTag == AppConfig.TAG_PROXY
+                }
+            }
+
+            val chainRules = ArrayList<V2rayConfig.RoutingBean.RulesBean>(v2rayConfig.routing.rules.size + 4)
+            for (rule in v2rayConfig.routing.rules) {
+                if (!targetsMainProxy(rule)) {
+                    chainRules.add(rule)
+                    continue
+                }
+                val networks = rule.network
+                    ?.split(',')
+                    ?.map { it.trim().lowercase() }
+                    ?.filter { it.isNotEmpty() }
+                    ?.takeIf { it.isNotEmpty() }
+                val hasTcp = networks == null || "tcp" in networks
+                val hasUdp = networks == null || "udp" in networks
+                if (hasTcp) {
+                    val tcpRule = rule.copy(network = if (hasUdp) "tcp" else rule.network)
+                    tcpRule.outboundTag = AppConfig.TAG_PSIPHON
+                    tcpRule.balancerTag = null
+                    chainRules.add(tcpRule)
+                }
+                if (hasUdp) {
+                    chainRules.add(rule.copy(network = if (hasTcp) "udp" else rule.network))
+                }
+            }
+            // Catch-all: no rule matched -> TCP exits through Psiphon, UDP through
+            // the selected server (never the implicit first-outbound fallback).
+            chainRules.add(
                 V2rayConfig.RoutingBean.RulesBean(
                     network = "udp",
                     outboundTag = serverOutboundTag,
                     balancerTag = serverBalancerTag,
                 )
             )
-            v2rayConfig.routing.rules.add(
+            chainRules.add(
                 V2rayConfig.RoutingBean.RulesBean(
                     network = "tcp",
                     outboundTag = AppConfig.TAG_PSIPHON,
@@ -283,7 +318,7 @@ object CoreConfigManager {
             // Psiphon's own connections must reach the real servers directly: first
             // rule, ahead of user rules, so no ruleset can push them back into the
             // Psiphon hop itself (which would loop).
-            v2rayConfig.routing.rules.add(
+            chainRules.add(
                 0,
                 V2rayConfig.RoutingBean.RulesBean(
                     inboundTag = arrayListOf(AppConfig.TAG_PSIPHON_UPSTREAM),
@@ -291,6 +326,8 @@ object CoreConfigManager {
                     balancerTag = serverBalancerTag,
                 )
             )
+            v2rayConfig.routing.rules.clear()
+            v2rayConfig.routing.rules.addAll(chainRules)
         } else {
             // (added by getDns / getCustomLocalDns) to use the balancer, then add
             // the catch-all balancer rule.

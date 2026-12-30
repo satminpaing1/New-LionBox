@@ -29,4 +29,6 @@
     <string name="lion_no_internet_body">လက်ရှိဆာဗာကို Network မှ ပိတ်ထားနိုင်ပါသည်။ တခြားဆာဗာ ပြောင်းချိတ်ကြည့်ပါ။</string>
     <string name="lion_no_internet_switch">ဆာဗာပြောင်း</string>
     <string name="lion_no_internet_retry">ပြန်စမ်း</string>
+    <string name="lion_quick_settings">အမြန် ဆက်တင်များ</string>
+    <string name="lion_quick_settings_detail">အပိုလုံခြုံရေးနှင့် ထွက်မည့်နိုင်ငံကို အမြန်ပြင်နိုင်ပါသည်။</string>
 </resources>

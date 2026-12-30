@@ -46,11 +46,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.core.PsiphonRegions
 import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.compose.GlassCard
 import com.v2ray.ang.ui.compose.GlassDropdownMenu
 import com.v2ray.ang.ui.compose.GlassDropdownMenuItem
 import com.v2ray.ang.ui.compose.GlassMenuTokens
+import com.v2ray.ang.ui.compose.GlassBottomSheet
+import com.v2ray.ang.ui.compose.GlassDialogHeader
+import com.v2ray.ang.ui.compose.GlassDialogPillButton
 import com.v2ray.ang.ui.compose.GlassTokens
 import com.v2ray.ang.ui.compose.GlassTints
 import com.v2ray.ang.ui.compose.GlassWarningTokens
@@ -112,6 +117,11 @@ internal fun LionBoxConsole(
     var importText by rememberSaveable { mutableStateOf("") }
     var importMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
+    var quickSettingsOpen by remember { mutableStateOf(false) }
+    var quickExtraSecurity by remember { mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_EXTRA_SECURITY, false)) }
+    var quickPsiphonRegion by remember {
+        mutableStateOf(PsiphonRegions.normalize(MmkvManager.decodeSettingsString(AppConfig.PREF_PSIPHON_EGRESS_REGION, "")))
+    }
     val groupFlow = remember(uiState.selectedGroupId) { mainViewModel.serverGroupState(uiState.selectedGroupId) }
     val group by groupFlow.collectAsStateWithLifecycle()
     val allGroupFlow = remember { mainViewModel.serverGroupState("") }
@@ -125,6 +135,16 @@ internal fun LionBoxConsole(
     }
     val colors = MaterialTheme.colorScheme
     val darkTheme = LocalDarkTheme.current
+    // The Psiphon host can drop an unreachable pinned region to Auto on its own
+    // (see PsiphonHostService), and the sheet/toggle actions update the stored values
+    // directly. Re-read them as runtime telemetry arrives so the Quick settings card
+    // always reflects what is actually stored and used.
+    LaunchedEffect(uiState.runtime, uiState.isRunning, quickSettingsOpen) {
+        if (!quickSettingsOpen) {
+            quickExtraSecurity = MmkvManager.decodeSettingsBool(AppConfig.PREF_EXTRA_SECURITY, false)
+            quickPsiphonRegion = PsiphonRegions.normalize(MmkvManager.decodeSettingsString(AppConfig.PREF_PSIPHON_EGRESS_REGION, ""))
+        }
+    }
     LaunchedEffect(uiState.isRunning, uiState.selectedGuid) {
         if (uiState.isRunning) onAction(MainAction.TestCurrentServer)
     }
@@ -318,6 +338,17 @@ internal fun LionBoxConsole(
                     }
                     item(key = "traffic") { TrafficStats(uiState) }
                     item(key = "runtime") { RuntimeStats(uiState) }
+                    item(key = "quick_settings") {
+                        QuickSettingsCard(
+                            extraSecurity = quickExtraSecurity,
+                            region = quickPsiphonRegion,
+                            onClick = {
+                                quickExtraSecurity = MmkvManager.decodeSettingsBool(AppConfig.PREF_EXTRA_SECURITY, false)
+                                quickPsiphonRegion = PsiphonRegions.normalize(MmkvManager.decodeSettingsString(AppConfig.PREF_PSIPHON_EGRESS_REGION, ""))
+                                quickSettingsOpen = true
+                            }
+                        )
+                    }
                 }
                 if (tab == LionBoxTab.Dashboard) {
                     item(key = "selected_server") {
@@ -407,6 +438,23 @@ internal fun LionBoxConsole(
             },
             confirmButton = { TextButton(enabled = importText.isNotBlank() && !isLoading, onClick = { onAction(MainAction.ImportBatchConfig(importText.trim())); importText = ""; importVisible = false }) { Text(stringResource(R.string.lion_import)) } },
             dismissButton = { TextButton(onClick = { importVisible = false }, enabled = !isLoading) { Text(stringResource(android.R.string.cancel)) } }
+        )
+    }
+
+    if (quickSettingsOpen) {
+        QuickSettingsSheet(
+            enabled = quickExtraSecurity,
+            selectedRegion = quickPsiphonRegion,
+            onEnabledChange = { enabled ->
+                quickExtraSecurity = enabled
+                onAction(MainAction.SetExtraSecurity(enabled))
+            },
+            onRegionSelected = { code ->
+                val normalized = PsiphonRegions.normalize(code)
+                quickPsiphonRegion = normalized
+                onAction(MainAction.SetPsiphonRegion(normalized))
+            },
+            onDismissRequest = { quickSettingsOpen = false }
         )
     }
 }
@@ -1173,6 +1221,155 @@ private fun ServerGroupPage(
                 onSelect = { onAction(MainAction.SelectServer(row.guid)) },
                 onMore = { onMore(row.guid, row.profile) },
                 onRemove = { onRemove(row.guid, row.remarks) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickSettingsSheet(
+    enabled: Boolean,
+    selectedRegion: String,
+    onEnabledChange: (Boolean) -> Unit,
+    onRegionSelected: (String) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    GlassBottomSheet(onDismissRequest = onDismissRequest) {
+        GlassDialogHeader(
+            stringResource(R.string.lion_quick_settings),
+            stringResource(R.string.lion_quick_settings_detail)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { onEnabledChange(!enabled) }
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.title_pref_extra_security),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = glassTextPrimary()
+                )
+                Text(
+                    stringResource(R.string.summary_pref_extra_security),
+                    fontSize = 13.sp,
+                    color = glassTextSecondary(),
+                    lineHeight = 18.sp
+                )
+            }
+            Switch(checked = enabled, onCheckedChange = onEnabledChange)
+        }
+        HorizontalDivider(color = glassHairlineColor())
+        Text(
+            stringResource(R.string.title_pref_psiphon_egress_region),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = glassTextLabel(),
+            modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 8.dp)
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            item(key = "auto") {
+                QuickRegionRow(
+                    label = stringResource(R.string.psiphon_egress_auto),
+                    selected = selectedRegion.isEmpty(),
+                    onClick = { onRegionSelected(PsiphonRegions.AUTO) }
+                )
+            }
+            items(PsiphonRegions.all, key = { it.code }) { region ->
+                QuickRegionRow(
+                    label = region.name,
+                    selected = selectedRegion == region.code,
+                    onClick = { onRegionSelected(region.code) }
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        GlassDialogPillButton(
+            text = stringResource(R.string.action_close),
+            onClick = onDismissRequest
+        )
+    }
+}
+
+@Composable
+private fun QuickRegionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(
+            label,
+            fontSize = 15.sp,
+            color = if (selected) glassTextPrimary() else glassTextSecondary(),
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
+private fun QuickSettingsCard(extraSecurity: Boolean, region: String, onClick: () -> Unit) {
+    val regionName = PsiphonRegions.nameOf(region) ?: stringResource(R.string.psiphon_egress_auto)
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        tint = if (extraSecurity) GlassTints.iceBlue else null,
+        tintAlpha = 0.65f
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(glassStrongSurfaceColor())
+                    .border(1.dp, glassBorderColor(), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_qu_switch_24dp),
+                    contentDescription = null,
+                    tint = if (extraSecurity) GlassTokens.accent else glassTextSecondary(),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.lion_quick_settings),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = glassTextPrimary()
+                )
+                Text(
+                    if (extraSecurity) regionName else stringResource(R.string.lion_quick_settings_detail),
+                    fontSize = 13.sp,
+                    color = glassTextSecondary(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                if (extraSecurity) stringResource(R.string.lion_auto_on) else stringResource(R.string.lion_auto_off),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (extraSecurity) GlassTokens.accent else glassTextSecondary()
             )
         }
     }

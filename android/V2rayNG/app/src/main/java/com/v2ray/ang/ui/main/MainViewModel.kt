@@ -515,7 +515,9 @@ class MainViewModel(
             is MainAction.EditServer,
             is MainAction.ShareClipboard,
             is MainAction.ShareFullContent,
-            is MainAction.OpenSubscriptionLink -> {
+            is MainAction.OpenSubscriptionLink,
+            is MainAction.SetExtraSecurity,
+            is MainAction.SetPsiphonRegion -> {
                 // Handled by Activity via its onAction lambda
             }
         }
@@ -1304,14 +1306,36 @@ class MainViewModel(
             )
         }
         tunnelCheckJob = viewModelScope.launch {
-            val reachable = withContext(Dispatchers.IO) {
-                try {
-                    tunnelChecker.reachable()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    LogUtil.w(AppConfig.TAG, "Tunnel reachability check failed", error)
-                    false
+            val extraSecurity = MmkvManager.decodeSettingsBool(AppConfig.PREF_EXTRA_SECURITY, false)
+            // Extra security needs Psiphon to finish connecting after xray starts; the tunnel
+            // can reject traffic for a few seconds (or longer when a pinned egress region
+            // falls back to Auto), so wait and retry before declaring blocked.
+            val attempts = if (extraSecurity) 12 else 1
+            var reachable = false
+            for (attempt in 0 until attempts) {
+                if (!uiState.value.isRunning) return@launch
+                reachable = withContext(Dispatchers.IO) {
+                    try {
+                        tunnelChecker.reachable()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        LogUtil.w(AppConfig.TAG, "Tunnel reachability check failed", error)
+                        false
+                    }
+                }
+                if (reachable) break
+                if (attempt < attempts - 1) {
+                    // Keep the "checking" state during warmup so the dashboard does not flash
+                    // "No Internet" while Psiphon is still connecting.
+                    _uiState.update { state ->
+                        if (state.isRunning && state.tunnelReachability != TunnelReachability.Reachable) {
+                            state.copy(tunnelReachability = TunnelReachability.Checking)
+                        } else {
+                            state
+                        }
+                    }
+                    delay(if (extraSecurity) 3_000L else 1_500L)
                 }
             }
             if (!uiState.value.isRunning) return@launch

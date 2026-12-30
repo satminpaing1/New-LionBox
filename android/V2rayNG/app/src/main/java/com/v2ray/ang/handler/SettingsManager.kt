@@ -345,17 +345,27 @@ object SettingsManager {
 
     /**
      * @return SOCKS port to HTTP port of the current session, or null when none is allocated.
+     *
+     * The session ports are owned by the core process and stored in the multi-process
+     * settings store, so the stored values are the source of truth: the in-memory cache
+     * is only reused while it still matches them. A UI-process caller that cached the
+     * previous session's pair would otherwise keep probing a dead port after the core
+     * process reallocates ports on a service restart.
      */
     @Synchronized
     private fun sessionPorts(): Pair<Int, Int>? {
-        runtimePorts?.let { return it }
         val socks = MmkvManager.decodeSettingsInt(AppConfig.PREF_RUNTIME_SOCKS_PORT, 0)
         val http = MmkvManager.decodeSettingsInt(AppConfig.PREF_RUNTIME_HTTP_PORT, 0)
-        if (socks <= 0 || http <= 0) return null
-        return Pair(socks, http).also {
+        if (socks <= 0 || http <= 0) {
+            runtimePorts = null
+            runtimeSocksPort = null
+            return null
+        }
+        val stored = Pair(socks, http).also {
             runtimePorts = it
             runtimeSocksPort = it.first
         }
+        return stored
     }
 
     @Synchronized

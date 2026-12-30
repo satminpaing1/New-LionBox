@@ -91,6 +91,107 @@ internal object TunnelLatencyProbe {
         }
     }
 
+    /**
+     * Fetches a URL through a local SOCKS5 inbound and returns its response body.
+     *
+     * Used by the Extra security chain: a request sent through the psiphon-upstream inbound
+     * takes the plain server path instead of the Psiphon hop, which reveals the selected
+     * server's own exit IP while the regular lookup through the chain reveals the Psiphon exit.
+     */
+    fun fetch(
+        endpoint: Socks5Endpoint,
+        url: String,
+        timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+        maxBytes: Int = 32 * 1024,
+    ): String? {
+        val target = parseTarget(url) ?: return null
+        val budget = timeoutMillis.coerceIn(MIN_TIMEOUT_MILLIS, MAX_TIMEOUT_MILLIS)
+        val deadline = System.nanoTime() + budget * 1_000_000L
+        var raw: Socket? = null
+        var channel: Socket? = null
+        return try {
+            raw = Socket()
+            raw.connect(InetSocketAddress(endpoint.host, endpoint.port), remainingMillis(deadline))
+            raw.soTimeout = remainingMillis(deadline)
+            raw.tcpNoDelay = true
+            answerGreeting(raw, endpoint, deadline)
+            requestConnect(raw, target, deadline)
+            val elapsedSocket = raw
+            channel = if (target.tls) {
+                val ssl = SSLSocketFactory.getDefault() as SSLSocketFactory
+                (ssl.createSocket(elapsedSocket, target.host, target.port, true) as SSLSocket).also { socket ->
+                    socket.soTimeout = remainingMillis(deadline)
+                    socket.sslParameters = socket.sslParameters.apply {
+                        endpointIdentificationAlgorithm = "HTTPS"
+                    }
+                    socket.startHandshake()
+                }
+            } else {
+                elapsedSocket
+            }
+            channel.getOutputStream().apply {
+                write(httpRequest(target))
+                flush()
+            }
+            val input = channel.getInputStream()
+            val statusLine = readLine(input)
+            val code = parseStatusCode(statusLine)
+            if (code == null || code !in 200..299) return null
+            var chunked = false
+            while (true) {
+                val header = readLine(input, allowEmpty = true)
+                if (header.isEmpty()) break
+                if (header.startsWith("transfer-encoding:", ignoreCase = true) &&
+                    header.contains("chunked", ignoreCase = true)
+                ) {
+                    chunked = true
+                }
+            }
+            if (chunked) decodeChunked(input, maxBytes) else readBody(input, maxBytes)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            null
+        } finally {
+            closeQuietly(channel)
+            if (channel !== raw) closeQuietly(raw)
+        }
+    }
+
+    private fun readBody(input: java.io.InputStream, maxBytes: Int): String {
+        val body = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(1024)
+        while (body.size() < maxBytes) {
+            val count = input.read(buffer, 0, minOf(buffer.size, maxBytes - body.size()))
+            if (count < 0) break
+            body.write(buffer, 0, count)
+        }
+        return body.toString("UTF-8")
+    }
+
+    private fun decodeChunked(input: java.io.InputStream, maxBytes: Int): String {
+        val body = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(1024)
+        while (body.size() < maxBytes) {
+            val sizeLine = readLine(input, allowEmpty = true).substringBefore(';').trim()
+            val size = sizeLine.toIntOrNull(16) ?: break
+            if (size <= 0) break
+            var remaining = size
+            while (remaining > 0) {
+                val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                if (count < 0) break
+                val take = minOf(count, maxBytes - body.size())
+                if (take > 0) body.write(buffer, 0, take)
+                remaining -= count
+                if (body.size() >= maxBytes) break
+            }
+            if (remaining > 0) break
+            // Every chunk is followed by its own CRLF.
+            readLine(input, allowEmpty = true)
+        }
+        return body.toString("UTF-8")
+    }
+
     private fun describe(e: Exception, endpoint: Socks5Endpoint, budget: Long): String = when (e) {
         is java.net.SocketTimeoutException ->
             "timed out after ${budget}ms via ${endpoint.host}:${endpoint.port}"
@@ -150,7 +251,7 @@ internal object TunnelLatencyProbe {
         }
     }
 
-    private fun readLine(input: java.io.InputStream): String {
+    private fun readLine(input: java.io.InputStream, allowEmpty: Boolean = false): String {
         val builder = StringBuilder()
         while (true) {
             val value = input.read()
@@ -159,7 +260,7 @@ internal object TunnelLatencyProbe {
             if (value != '\r'.code) builder.append(value.toChar())
             if (builder.length > 512) break
         }
-        if (builder.isEmpty()) throw IOException("empty http response")
+        if (builder.isEmpty() && !allowEmpty) throw IOException("empty http response")
         return builder.toString()
     }
 

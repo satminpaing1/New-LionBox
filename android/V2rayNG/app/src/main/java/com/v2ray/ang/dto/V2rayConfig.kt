@@ -94,8 +94,6 @@ data class V2rayConfig(
             var method: String? = null,
             /*Hysteria/Hysteria2*/
             var version: Int? = null,
-            /*SOCKS outbound (Extra security final hop into Psiphon)*/
-            var servers: List<SocksServerBean>? = null,
             /*Wireguard*/
             var secretKey: String? = null,
             val peers: List<WireGuardBean>? = null,
@@ -107,11 +105,6 @@ data class V2rayConfig(
                 var publicKey: String = "",
                 var preSharedKey: String? = null,
                 var endpoint: String = ""
-            )
-
-            data class SocksServerBean(
-                var address: String = "",
-                var port: Int? = null
             )
         }
 

@@ -432,24 +432,16 @@ fun SettingsScreen(
                     title = stringResource(R.string.title_pref_psiphon_egress_region),
                     entries = buildList {
                         add(stringResource(R.string.psiphon_egress_auto))
-                        // Psiphon exit locations; country names stay in English in
-                        // every locale (proper nouns).
-                        addAll(
-                            listOf(
-                                "Singapore", "Japan", "India", "Thailand", "Malaysia",
-                                "Indonesia", "Philippines", "South Korea",
-                                "United States", "United Kingdom", "Germany", "Netherlands",
-                                "France", "Canada", "Australia", "Switzerland",
-                                "Sweden", "Turkey", "Brazil",
-                            )
-                        )
+                        // Psiphon exit locations reported by the tunnel library.
+                        // Country names stay in English in every locale (proper nouns).
+                        addAll(com.v2ray.ang.core.PsiphonRegions.all.map { it.name })
                     },
-                    values = listOf(
-                        "", "SG", "JP", "IN", "TH", "MY", "ID", "PH", "KR",
-                        "US", "GB", "DE", "NL", "FR", "CA", "AU", "CH", "SE", "TR", "BR",
-                    ),
-                    selectedValue = psiphonEgressRegion,
-                    onSelected = { psiphonEgressRegion = it },
+                    values = buildList {
+                        add(com.v2ray.ang.core.PsiphonRegions.AUTO)
+                        addAll(com.v2ray.ang.core.PsiphonRegions.all.map { it.code })
+                    },
+                    selectedValue = com.v2ray.ang.core.PsiphonRegions.normalize(psiphonEgressRegion),
+                    onSelected = { psiphonEgressRegion = com.v2ray.ang.core.PsiphonRegions.normalize(it) },
                     enabled = extraSecurity
                 )
                 SettingsSwitchItem(
