@@ -236,8 +236,13 @@ class PsiphonHostService : Service() {
     companion object {
         private const val TAG = "PsiphonHost"
         private const val LISTEN_TIMEOUT_SECONDS = 6L
-        /** How long a pinned region gets to connect before falling back to Auto. */
-        private const val REGION_FALLBACK_DELAY_MS = 15_000L
+        /**
+         * How long a pinned region gets to connect before falling back to Auto.
+         * The Psiphon core allows each candidate attempt 20s and pauses 10-30s after
+         * an upstream-proxy error, so a shorter grace period cut off regions that
+         * were only slow through the chained server rather than unavailable.
+         */
+        private const val REGION_FALLBACK_DELAY_MS = 40_000L
 
         /** TCP tunnel protocols that work through an upstream SOCKS proxy (no QUIC/in-proxy). */
         private val CHAINED_TUNNEL_PROTOCOLS = listOf(

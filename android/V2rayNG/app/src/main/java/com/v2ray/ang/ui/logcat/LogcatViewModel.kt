@@ -62,7 +62,9 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
         lst.add("-v")
         lst.add("time")
         lst.add("-s")
-        lst.add("GoLog,${AppConfig.ANG_PACKAGE},AndroidRuntime,System.err")
+        // Extra security runs Psiphon in its own process under its own tags; include
+        // them so a failing pinned region or upstream-proxy error shows on the Log screen.
+        lst.add("GoLog,${AppConfig.ANG_PACKAGE},AndroidRuntime,System.err,PsiphonHost,PsiphonManager")
         val process = Runtime.getRuntime().exec(lst.toTypedArray())
         val lines = process.inputStream.bufferedReader().use { it.readLines() }
         return dropFrameworkNoise(lines).reversed()
